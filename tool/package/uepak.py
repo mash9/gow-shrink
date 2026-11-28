@@ -17,6 +17,7 @@ from typing import Callable, Iterable
 MAGIC = 0x5A6F12E1
 VERSION = 11
 FOOTER = 221
+AES_BLOCK = 16
 NAME_SLOTS = 5
 BLOCK = 0x10000
 TASK_BYTES = 8 << 20
@@ -28,6 +29,46 @@ CODECS = {'zlib': 'zlib', 'lz4': 'lz4', 'oodle': 'oodle'}
 
 class PakError(Exception):
     pass
+
+
+def _align(n: int) -> int:
+    return -(-n // AES_BLOCK) * AES_BLOCK
+
+
+def _pad(b: bytes) -> bytes:
+    n = _align(len(b)) - len(b)
+    return b + (b * (n // max(1, len(b)) + 1))[:n] if n else b
+
+
+def _cipher(key: bytes):
+    from Crypto.Cipher import AES
+    return AES.new(key, AES.MODE_ECB)
+
+
+def decrypt(key: bytes, data: bytes) -> bytes:
+    return _cipher(key).decrypt(data)
+
+
+def encrypt(key: bytes, data: bytes) -> bytes:
+    return _cipher(key).encrypt(data)
+
+
+def _index_key(raw: bytes, want: bytes, keys: Iterable[bytes]) -> bytes:
+    if len(raw) % AES_BLOCK:
+        raise PakError('the encrypted pak index is not a whole number of AES blocks')
+    for k in keys:
+        if hashlib.sha1(decrypt(k, raw)).digest() == want:
+            return k
+    raise PakError('the pak index is encrypted and none of the given keys opens it')
+
+
+@dataclass(frozen=True)
+class Layout:
+    footer_extra: int = 0
+    head_extra: int = 0
+
+
+STANDARD = Layout()
 
 
 def _fstring(r: io.BytesIO) -> str:
@@ -60,17 +101,28 @@ class Entry:
     block_size: int
     blocks: list[int]
     encrypted: bool
+    extra: int = 0
+    key: bytes | None = None
+    implicit_block: bool = False
 
     def head_size(self) -> int:
         if self.method:
-            return HEAD_PLAIN + 4 + 16 * len(self.blocks)
-        return HEAD_PLAIN
+            return HEAD_PLAIN + self.extra + 4 + 16 * len(self.blocks)
+        return HEAD_PLAIN + self.extra
 
     def data_start(self) -> int:
         return self.offset + self.head_size()
 
+    def stored(self) -> int:
+        if self.method:
+            return self.size
+        return _align(self.usize) if self.encrypted else self.usize
 
-def decode_entry(enc: bytes, pos: int) -> Entry:
+    def block_lengths(self) -> list[int]:
+        return [_align(n) for n in self.blocks] if self.encrypted else list(self.blocks)
+
+
+def decode_entry(enc: bytes, pos: int, extra: int = 0, key: bytes | None = None) -> Entry:
     flags, = struct.unpack_from('<I', enc, pos)
     p = pos + 4
     bs = flags & 0x3f
@@ -101,17 +153,22 @@ def decode_entry(enc: bytes, pos: int) -> Entry:
         blocks = [size]
     elif nblocks:
         blocks = list(struct.unpack_from(f'<{nblocks}I', enc, p))
-    return Entry(pos, offset, size, usize, method, bs, blocks, encrypted)
+    implicit = bool(method and nblocks == 1 and bs == 0)
+    if implicit:
+        bs = usize
+    return Entry(pos, offset, size, usize, method, bs, blocks, encrypted, extra, key if encrypted else None,
+                 implicit)
 
 
 def encode_entry(e: Entry) -> bytes:
-    if e.encrypted:
-        raise PakError('encrypted entries are not supported')
     if len(e.blocks) > 0xffff:
         raise PakError(f'entry at {e.offset} has too many blocks to encode')
-    bs = e.block_size >> 11
-    explicit = bs > 0x3f or (bs << 11) != e.block_size
-    flags = (0x3f if explicit else bs) | (len(e.blocks) << 6) | (e.method << 23)
+    if e.implicit_block and len(e.blocks) == 1 and e.block_size == e.usize:
+        bs, explicit = 0, False
+    else:
+        bs = e.block_size >> 11
+        explicit = bs > 0x3f or (bs << 11) != e.block_size
+    flags = (0x3f if explicit else bs) | (len(e.blocks) << 6) | (e.method << 23) | (int(e.encrypted) << 22)
     for bit, v in ((31, e.offset), (30, e.usize), (29, e.size)):
         if v < 1 << 32:
             flags |= 1 << bit
@@ -122,13 +179,15 @@ def encode_entry(e: Entry) -> bytes:
         out.append(struct.pack('<I' if flags & (1 << bit) else '<Q', v))
     if e.method:
         out.append(struct.pack('<I' if flags & (1 << 29) else '<Q', e.size))
-        if len(e.blocks) > 1:
+        if len(e.blocks) > 1 or (e.blocks and e.encrypted):
             out.append(struct.pack(f'<{len(e.blocks)}I', *e.blocks))
     return b''.join(out)
 
 
 def entry_header(e: Entry, sha1: bytes) -> bytes:
-    out = [struct.pack('<QQQI', 0, e.size, e.usize, e.method), sha1]
+    if e.encrypted:
+        raise PakError('cannot build the header of an encrypted entry')
+    out = [struct.pack('<Q', 0), bytes(e.extra), struct.pack('<QQI', e.size, e.usize, e.method), sha1]
     if e.method:
         out.append(struct.pack('<i', len(e.blocks)))
         start = e.head_size()
@@ -156,28 +215,47 @@ class Pak:
     pruned: list[tuple[str, list[tuple[str, int]]]]
     tree: list[tuple[str, list[tuple[str, int]]]]
     entries: dict[int, Entry] = field(default_factory=dict)
+    layout: Layout = STANDARD
+    footer_extra: bytes = b''
+    key: bytes | None = None
+
+    @property
+    def head_extra(self) -> int:
+        return self.layout.head_extra
 
     @classmethod
-    def open(cls, path: str) -> Pak:
+    def open(cls, path: str, keys: Iterable[bytes] = (), layout: Layout = STANDARD) -> Pak:
         size = os.path.getsize(path)
+        w = layout.footer_extra
         with open(path, 'rb') as f:
-            if size < FOOTER:
+            if size < FOOTER + w:
                 raise PakError('file too small')
-            f.seek(size - FOOTER)
-            foot = f.read(FOOTER)
-            guid, enc = foot[:16], foot[16]
-            magic, version, ioff, isize = struct.unpack_from('<IIQQ', foot, 17)
-            if magic != MAGIC:
+            f.seek(size - FOOTER - w)
+            foot = f.read(FOOTER + w)
+            if struct.unpack_from('<I', foot, 17)[0] != MAGIC:
                 raise PakError('not a UE4 pak (bad footer magic)')
+            guid, enc = foot[:16], foot[16]
+            magic, version = struct.unpack_from('<II', foot, 17)
+            ioff, isize = struct.unpack_from('<QQ', foot, 25 + w)
+            ihash = foot[41 + w:61 + w]
             if version != VERSION:
                 raise PakError(f'pak version {version} is not supported (expected {VERSION})')
-            if enc:
-                raise PakError('the pak index is encrypted')
-            names = [foot[61 + 32 * i:93 + 32 * i].split(b'\0')[0].decode('latin1') for i in range(NAME_SLOTS)]
+            names = [foot[61 + w + 32 * i:93 + w + 32 * i].split(b'\0')[0].decode('latin1')
+                     for i in range(NAME_SLOTS)]
             f.seek(ioff)
             prim = f.read(isize)
-            if hashlib.sha1(prim).digest() != foot[41:61]:
+            key = None
+            if enc:
+                key = _index_key(prim, ihash, keys)
+                prim = decrypt(key, prim)
+            if hashlib.sha1(prim).digest() != ihash:
                 raise PakError('index hash mismatch')
+
+            def secondary(off: int, n: int) -> bytes:
+                f.seek(off)
+                b = f.read(n)
+                return decrypt(key, b) if key else b
+
             r = io.BytesIO(prim)
             mount = _fstring(r)
             count, seed = struct.unpack('<iQ', r.read(12))
@@ -187,8 +265,7 @@ class Pak:
             if has_ph:
                 po, ps = struct.unpack('<qq', r.read(16))
                 phh = r.read(20)
-                f.seek(po)
-                ph = f.read(ps)
+                ph = secondary(po, ps)
                 if hashlib.sha1(ph).digest() != phh:
                     raise PakError('path hash index hash mismatch')
                 q = io.BytesIO(ph)
@@ -200,8 +277,7 @@ class Pak:
                 raise PakError('the pak has no full directory index')
             do, ds = struct.unpack('<qq', r.read(16))
             dh = r.read(20)
-            f.seek(do)
-            dd = f.read(ds)
+            dd = secondary(do, ds)
             if hashlib.sha1(dd).digest() != dh:
                 raise PakError('directory index hash mismatch')
             tree = _read_tree(io.BytesIO(dd))
@@ -209,7 +285,7 @@ class Pak:
             encoded = r.read(n)
             files, = struct.unpack('<i', r.read(4))
         pak = cls(path, size, guid, enc, version, names, mount, seed, count, encoded, files,
-                  hashes, pruned, tree)
+                  hashes, pruned, tree, layout=layout, footer_extra=foot[25:25 + w], key=key)
         if files:
             raise PakError(f'{files} entries are stored outside the encoded table; not supported')
         for _, fl in tree:
@@ -217,7 +293,7 @@ class Pak:
                 if loc < 0:
                     raise PakError('directory entry points outside the encoded table')
                 if loc not in pak.entries:
-                    pak.entries[loc] = decode_entry(encoded, loc)
+                    pak.entries[loc] = decode_entry(encoded, loc, pak.head_extra, key)
         for _, loc in hashes or ():
             if loc not in pak.entries:
                 raise PakError('path hash index points at an entry missing from the directory index')
@@ -233,7 +309,7 @@ class Pak:
 
     def data_end(self) -> int:
         es = self.ordered()
-        return max((e.data_start() + e.size for e in es), default=0)
+        return max((e.data_start() + e.stored() for e in es), default=0)
 
 
 def _read_tree(r: io.BytesIO) -> list[tuple[str, list[tuple[str, int]]]]:
@@ -272,7 +348,7 @@ def skipped_locs(pak: Pak, skip_exts: tuple[str, ...]) -> set[int]:
 
 def uncompressed_targets(pak: Pak, skip_exts: tuple[str, ...] = SKIP_EXTS) -> list[Entry]:
     skip = skipped_locs(pak, skip_exts)
-    return [e for e in pak.ordered() if not e.method and e.loc not in skip]
+    return [e for e in pak.ordered() if not e.method and not e.encrypted and e.loc not in skip]
 
 
 def slot_methods(names) -> tuple[str | None, ...]:
@@ -317,18 +393,26 @@ def _handle(path: str):
     return f
 
 
+def _plain(e: Entry, raw: bytes, n: int) -> bytes:
+    if not e.encrypted:
+        return raw
+    if e.key is None:
+        raise PakError(f'entry at {e.offset} is encrypted and no key is known')
+    return decrypt(e.key, raw)[:n]
+
+
 def read_entry(f, e: Entry, method) -> bytes:
     f.seek(e.data_start())
     if not e.method:
-        data = f.read(e.usize)
-        if len(data) != e.usize:
+        data = f.read(e.stored())
+        if len(data) != e.stored():
             raise PakError(f'short read at {e.offset}')
-        return data
+        return _plain(e, data, e.usize)
     codec = _codec(method, e)
     out = []
     left = e.usize
-    for cs in e.blocks:
-        out.append(_decompress(codec, f.read(cs), min(e.block_size, left)))
+    for cs, n in zip(e.blocks, e.block_lengths()):
+        out.append(_decompress(codec, _plain(e, f.read(n), cs), min(e.block_size, left)))
         left -= len(out[-1])
     if left:
         raise PakError(f'entry at {e.offset} does not decompress to its size')
@@ -366,6 +450,7 @@ class Change:
     cut: int = 0
     keep: tuple[tuple[int, int], ...] | None = None
     patch: tuple[tuple[int, bytes], ...] = ()
+    skip_blocks: int = 0
 
 
 def splice(data: bytes, keep: tuple[tuple[int, int], ...] | None = None,
@@ -385,9 +470,15 @@ def splice(data: bytes, keep: tuple[tuple[int, int], ...] | None = None,
 def _plan(pak: Pak, method: str | None, skip: set[int], changes: dict[int, Change], compress_unchanged: bool = True):
     for e in pak.ordered():
         c = changes.get(e.loc)
-        if c is not None:
+        if c is not None and c.skip_blocks:
+            if (c.data, c.cut, c.keep, c.patch) != (None, 0, None, ()):
+                raise PakError('skip_blocks cannot be combined with other changes')
+            if not e.method or e.encrypted or not 0 < c.skip_blocks < len(e.blocks):
+                raise PakError(f'cannot skip {c.skip_blocks} blocks of the entry at {e.offset}')
+            yield e, 'trim', []
+        elif c is not None:
             yield e, 'change', [('entry', e, c.cut, c.data, c.keep, c.patch)]
-        elif e.method or not method or e.loc in skip or not compress_unchanged:
+        elif e.method or e.encrypted or not method or e.loc in skip or not compress_unchanged:
             yield e, 'copy', []
         else:
             start = e.data_start()
@@ -421,13 +512,24 @@ def _copy(src, dst, pos: int, n: int) -> None:
         n -= len(b)
 
 
+def _parse_head(head: bytes, extra: int) -> tuple[int, int, int, bytes]:
+    size, usize, method = struct.unpack_from('<QQI', head, 8 + extra)
+    return size, usize, method, head[28 + extra:48 + extra]
+
+
 def _read_hash(f, e: Entry) -> bytes:
     f.seek(e.offset)
-    head = f.read(HEAD_PLAIN)
-    off, size, usize, method = struct.unpack_from('<QQQI', head)
+    size, usize, method, sha = _parse_head(f.read(HEAD_PLAIN + e.extra), e.extra)
     if size != e.size or usize != e.usize or method != e.method:
         raise PakError(f'entry header at {e.offset} does not match the index')
-    return head[28:48]
+    return sha
+
+
+def _copy_head(src, e: Entry, method: int) -> bytes:
+    src.seek(e.offset)
+    head = bytearray(src.read(e.head_size()))
+    struct.pack_into('<I', head, 24 + e.extra, method)
+    return bytes(head)
 
 
 def pak_method(pak: Pak) -> str | None:
@@ -485,6 +587,7 @@ def write(pak: Pak, source: str, out: str, method: str | None = 'zlib', level: i
     total = sum(e.usize for e in pak.entries.values())
     workers = workers or max(1, (os.cpu_count() or 2) - 1)
     plan = list(_plan(pak, method, skip, changes, compress_unchanged))
+    extra = pak.head_extra
     new: dict[int, Entry] = {}
     expect: dict[int, tuple[str, bytes]] = {}
     pending: dict[int, list] = collections.defaultdict(list)
@@ -507,7 +610,7 @@ def write(pak: Pak, source: str, out: str, method: str | None = 'zlib', level: i
         fill()
         ready: dict[int, list] = {}
         for e, kind, _ in plan:
-            if kind != 'copy':
+            if kind not in ('copy', 'trim'):
                 while e.loc not in ready:
                     fut, owners = window.popleft()
                     for res, (loc, last) in zip(fut.result(), owners):
@@ -517,14 +620,39 @@ def write(pak: Pak, source: str, out: str, method: str | None = 'zlib', level: i
                     fill()
             here = dst.tell()
             res = ready.pop(e.loc, None)
-            if kind == 'copy' and e.method:
+            if kind == 'trim':
+                k = changes[e.loc].skip_blocks
+                cut = k * e.block_size
+                if cut >= e.usize:
+                    raise PakError(f'cannot skip {k} blocks of the entry at {e.offset}')
+                ne = Entry(0, here, sum(e.blocks[k:]), e.usize - cut, _method_index(names, _codec(src_slots, e)),
+                           e.block_size, list(e.blocks[k:]), False, extra)
+                src.seek(e.data_start() + sum(e.blocks[:k]))
+                body = src.read(ne.size)
+                if len(body) != ne.size:
+                    raise PakError(f'short read at {e.offset}')
+                sha = hashlib.sha1(body).digest()
+                dst.write(entry_header(ne, sha))
+                dst.write(body)
+                expect[e.loc] = ('c', sha)
+                compressed += 1
+            elif kind == 'copy' and e.encrypted:
+                m = _method_index(names, _codec(src_slots, e)) if e.method else 0
+                ne = dataclasses.replace(e, loc=0, offset=here, method=m)
+                dst.write(_copy_head(src, e, m))
+                _copy(src, dst, e.data_start(), e.stored())
+                if e.method:
+                    compressed += 1
+                else:
+                    stored += 1
+            elif kind == 'copy' and e.method:
                 ne = Entry(0, here, e.size, e.usize, _method_index(names, _codec(src_slots, e)), e.block_size,
-                           list(e.blocks), False)
+                           list(e.blocks), False, extra, implicit_block=e.implicit_block)
                 dst.write(entry_header(ne, expect[e.loc][1]))
                 _copy(src, dst, e.data_start(), e.size)
                 compressed += 1
             elif kind == 'copy':
-                ne = Entry(0, here, e.usize, e.usize, 0, 0, [], False)
+                ne = Entry(0, here, e.usize, e.usize, 0, 0, [], False, extra)
                 dst.write(entry_header(ne, expect[e.loc][1]))
                 _copy(src, dst, e.data_start(), e.usize)
                 stored += 1
@@ -538,7 +666,8 @@ def write(pak: Pak, source: str, out: str, method: str | None = 'zlib', level: i
                     expect[e.loc] = ('u', sha)
                 csize = sum(map(len, blocks)) if blocks is not None else None
                 if blocks is not None and csize < usize * (1 - min_gain):
-                    ne = Entry(0, here, csize, usize, new_index, min(BLOCK, usize), [len(b) for b in blocks], False)
+                    ne = Entry(0, here, csize, usize, new_index, min(BLOCK, usize), [len(b) for b in blocks], False,
+                               extra)
                     c = hashlib.sha1()
                     for b in blocks:
                         c.update(b)
@@ -547,7 +676,7 @@ def write(pak: Pak, source: str, out: str, method: str | None = 'zlib', level: i
                         dst.write(b)
                     compressed += 1
                 else:
-                    ne = Entry(0, here, usize, usize, 0, 0, [], False)
+                    ne = Entry(0, here, usize, usize, 0, 0, [], False, extra)
                     dst.write(entry_header(ne, sha))
                     if raw is None:
                         _copy(src, dst, e.data_start(), usize)
@@ -583,12 +712,17 @@ def _write_index(pak: Pak, dst, new: dict[int, Entry], names: list[str] | None) 
               + b''.join(struct.pack('<Qi', h, remap[loc]) for h, loc in pak.path_hashes)
               + _write_tree(pak.pruned, remap))
     dd = _write_tree(pak.tree, remap)
+    sealed = bool(pak.index_encrypted)
+    if sealed:
+        if pak.key is None:
+            raise PakError('the pak index was encrypted but no key is known')
+        ph, dd = _pad(ph), _pad(dd)
     ioff = dst.tell()
     head = _put_fstring(pak.mount) + struct.pack('<iQ', pak.entry_count, pak.seed)
     tail = struct.pack('<i', len(encoded)) + encoded + struct.pack('<i', 0)
     ph_part = 4 + (36 if pak.path_hashes is not None else 0)
     isize = len(head) + ph_part + 40 + len(tail)
-    po = ioff + isize
+    po = ioff + (_align(isize) if sealed else isize)
     do = po + len(ph)
     prim = [head]
     if pak.path_hashes is not None:
@@ -600,14 +734,17 @@ def _write_index(pak: Pak, dst, new: dict[int, Entry], names: list[str] | None) 
     prim_b = b''.join(prim)
     if len(prim_b) != isize:
         raise PakError('internal error: index size')
-    dst.write(prim_b)
-    dst.write(ph)
-    dst.write(dd)
+    if sealed:
+        prim_b = _pad(prim_b)
+    digest = hashlib.sha1(prim_b).digest()
+    for part in (prim_b, ph, dd):
+        dst.write(encrypt(pak.key, part) if sealed and part else part)
     names = (list(pak.names if names is None else names) + [''] * NAME_SLOTS)[:NAME_SLOTS]
     foot = (pak.guid + bytes([pak.index_encrypted])
-            + struct.pack('<IIQQ', MAGIC, pak.version, ioff, len(prim_b)) + hashlib.sha1(prim_b).digest()
+            + struct.pack('<II', MAGIC, pak.version) + pak.footer_extra
+            + struct.pack('<QQ', ioff, len(prim_b)) + digest
             + b''.join(n.encode('latin1').ljust(32, b'\0') for n in names))
-    if len(foot) != FOOTER:
+    if len(foot) != FOOTER + pak.layout.footer_extra:
         raise PakError('internal error: footer size')
     dst.write(foot)
 
@@ -620,13 +757,19 @@ def _verify_job(job: tuple) -> list[str]:
         try:
             f.seek(e.offset)
             head = f.read(e.head_size())
-            off, size, usize, m = struct.unpack_from('<QQQI', head)
+            size, usize, m, head_sha = _parse_head(head, e.extra)
             if (size, usize, m) != (e.size, e.usize, e.method):
                 errs.append(f'{name}: entry header does not match the index')
                 continue
+            if e.encrypted:
+                raw = f.read(e.stored())
+                got = hashlib.sha1(raw if e.method else raw[:e.usize]).digest()
+                if got != head_sha or got != want:
+                    errs.append(f'{name}: encrypted data differs from the original')
+                continue
             sha = hashlib.sha1()
             if e.method:
-                n, = struct.unpack_from('<i', head, 48)
+                n, = struct.unpack_from('<i', head, 48 + e.extra)
                 if n != len(e.blocks):
                     errs.append(f'{name}: block count mismatch')
                     continue
@@ -643,7 +786,7 @@ def _verify_job(job: tuple) -> list[str]:
                     left -= len(data)
                 if left:
                     raise PakError('blocks do not cover the entry')
-                if head[28:48] != csha.digest():
+                if head_sha != csha.digest():
                     errs.append(f'{name}: header hash does not match the compressed data')
                 if kind == 'c':
                     if csha.digest() != want:
@@ -657,7 +800,7 @@ def _verify_job(job: tuple) -> list[str]:
                         raise PakError('short read')
                     sha.update(b)
                     left -= len(b)
-                if kind != 'u' or head[28:48] != want:
+                if kind != 'u' or head_sha != want:
                     errs.append(f'{name}: header hash differs from the original')
             if sha.digest() != want:
                 errs.append(f'{name}: data differs from the original')
@@ -669,7 +812,7 @@ def _verify_job(job: tuple) -> list[str]:
 def verify(path: str, original: Pak, expect: dict[int, tuple[str, bytes]], workers: int | None = None,
            progress: Callable[[int, int], None] | None = None) -> list[str]:
     try:
-        pak = Pak.open(path)
+        pak = Pak.open(path, [original.key] if original.key else (), original.layout)
     except PakError as ex:
         return [f'cannot read the output: {ex}']
     errs = []
@@ -693,7 +836,7 @@ def verify(path: str, original: Pak, expect: dict[int, tuple[str, bytes]], worke
     method = slot_methods(pak.names)
     if any(e.method and not (e.method <= len(method) and method[e.method - 1]) for e in pak.entries.values()):
         errs.append('unexpected compression method index')
-    spans = sorted((e.offset, e.data_start() + e.size) for e in pak.entries.values())
+    spans = sorted((e.offset, e.data_start() + e.stored()) for e in pak.entries.values())
     for (a0, a1), (b0, _) in zip(spans, spans[1:]):
         if b0 < a1:
             errs.append(f'entries overlap at {b0}')
@@ -744,7 +887,7 @@ def estimate(pak: Pak, source: str, method: str = 'zlib', level: int = 6,
              skip_exts: tuple[str, ...] = SKIP_EXTS, samples: int = 400, seed: int = 1) -> int:
     todo = uncompressed_targets(pak, skip_exts)
     targets = {e.loc for e in todo}
-    fixed = sum(e.head_size() + e.size for e in pak.entries.values() if e.loc not in targets)
+    fixed = sum(e.head_size() + e.stored() for e in pak.entries.values() if e.loc not in targets)
     total = sum(e.usize for e in todo)
     if not total:
         return fixed
@@ -762,7 +905,7 @@ def estimate(pak: Pak, source: str, method: str = 'zlib', level: int = 6,
             b = f.read(min(BLOCK, sizes[i] - within))
             raw += len(b)
             comp += len(_compress(method, level, b))
-    heads = sum(HEAD_PLAIN + 4 + 16 * -(-e.usize // BLOCK) for e in todo)
+    heads = sum(HEAD_PLAIN + pak.head_extra + 4 + 16 * -(-e.usize // BLOCK) for e in todo)
     return fixed + heads + int(total * comp / raw)
 
 

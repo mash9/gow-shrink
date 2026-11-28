@@ -20,6 +20,7 @@ Game Optimization Wrench reduces the install size of PC games. It lowers texture
 
 | Game | Executable | Reason |
 |---|---|---|
+| Black Myth: Wukong | `b1.exe` | The game checks the RSA signature in the `.sig` file next to each `.pak` and does not start when a signature is missing or does not match, so it rejects any pak the tool rewrites. |
 | Resident Evil Requiem | `re9.exe` | The game verifies a signature on its `.pak` files, so it rejects any pak the tool rewrites. (RE7 and RE8 have no such check and are supported.) |
 
 ## Using the desktop app
