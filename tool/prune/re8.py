@@ -34,6 +34,10 @@ def is_dlc(path: str) -> bool:
     return os.path.basename(os.path.dirname(os.path.abspath(path))).lower() == 'dlc'
 
 
+def chain_of(path: str) -> tuple:
+    return kpka.pak_order(path)[:2]
+
+
 def main_chain(paks: list[str]) -> list[str]:
     return sorted((p for p in paks if not is_dlc(p)), key=kpka.pak_order)
 
@@ -51,20 +55,20 @@ def plan(chain: list[str], sources: dict[str, str] | None = None) -> list[PakPru
         if len(set(keys)) != len(keys):
             raise PakError(f'{os.path.basename(src)}: the same path appears twice in one pak')
         out.append(PakPrune(p, src, pak))
-    winner: dict[tuple[int, int], str] = {}
+    winner: dict[tuple, str] = {}
     for d in out:
         for e in d.pak.entries:
-            winner[e.key] = d.path
+            winner[chain_of(d.path), e.key] = d.path
     for d in out:
         for e in d.pak.entries:
-            w = winner[e.key]
+            w = winner[chain_of(d.path), e.key]
             if w != d.path:
                 d.remove.add(e.key)
                 d.winners[e.key] = w
     return out
 
 
-CompareItem = tuple[tuple[int, int], int, int, int, int, int, int, int]
+CompareItem = tuple[kpka.Entry, kpka.Entry]
 
 
 def _same_raw(fa, a_off: int, fb, b_off: int, size: int) -> bool:
@@ -84,23 +88,21 @@ def _compare_job(job: tuple[str, str, list[CompareItem]]) -> tuple[list[tuple[in
     same = []
     done = 0
     with open(dlc_src, 'rb') as fd, open(base_src, 'rb') as fb:
-        for key, d_off, d_cs, d_attr, b_off, b_cs, b_attr, size in items:
-            done += d_cs
-            dm, bm = d_attr & 0xf, b_attr & 0xf
-            if dm == bm and d_cs == b_cs and _same_raw(fd, d_off, fb, b_off, d_cs):
-                same.append(key)
+        for de, be in items:
+            done += de.csize
+            plain = not de.chunked and not be.chunked
+            if plain and de.method == be.method and de.csize == be.csize and                     _same_raw(fd, de.offset, fb, be.offset, de.csize):
+                same.append(de.key)
                 continue
-            if dm == bm == kpka.METHOD_STORE:
+            if plain and de.method == be.method == kpka.METHOD_STORE:
                 continue
             try:
-                fd.seek(d_off)
-                a = kpka.decode(dm, fd.read(d_cs), size)
-                fb.seek(b_off)
-                b = kpka.decode(bm, fb.read(b_cs), size)
+                a = kpka.read_entry(fd, de)
+                b = kpka.read_entry(fb, be)
             except (PakError, zlib.error):
                 continue
             if a == b:
-                same.append(key)
+                same.append(de.key)
     return same, done
 
 
@@ -131,21 +133,20 @@ def dlc_plan(chain: list[str], dlc: list[str], sources: dict[str, str] | None = 
                 continue
             bp, be = hit
             d.winners[e.key] = bp
-            by_base.setdefault(bp, []).append(
-                (e.key, e.offset, e.csize, e.attr, be.offset, be.csize, be.attr, e.size))
+            by_base.setdefault(bp, []).append((e, be))
         for bp, items in by_base.items():
-            items.sort(key=lambda t: t[1])
+            items.sort(key=lambda t: t[0].blob)
             chunk: list[CompareItem] = []
             weight = 0
             for it in items:
                 chunk.append(it)
-                weight += it[2]
+                weight += it[0].csize
                 if len(chunk) >= 256 or weight >= (256 << 20):
                     jobs.append((len(out) - 1, (src, bp, chunk)))
                     chunk, weight = [], 0
             if chunk:
                 jobs.append((len(out) - 1, (src, bp, chunk)))
-    total = sum(it[2] for _, j in jobs for it in j[2])
+    total = sum(it[0].csize for _, j in jobs for it in j[2])
     done = 0
     with ProcessPoolExecutor(max_workers=kpka.workers_for(workers)) as ex:
         for (i, _), (same, n) in zip(jobs, ex.map(_compare_job, [j for _, j in jobs])):

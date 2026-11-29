@@ -49,6 +49,25 @@ class GameInfo:
 
 
 GAMES_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'games.json')
+KEYS_NAME = 'keys.json'
+
+
+def keys_files() -> list[str]:
+    dirs = [os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]
+    if getattr(sys, 'frozen', False):
+        dirs.insert(0, os.path.dirname(os.path.abspath(sys.executable)))
+    return [os.path.join(d, KEYS_NAME) for d in dict.fromkeys(dirs)]
+
+
+def load_keys(game: str) -> dict:
+    for path in keys_files():
+        if os.path.isfile(path):
+            try:
+                with open(path, encoding='utf-8') as f:
+                    return json.load(f).get(game, {})
+            except (OSError, ValueError) as e:
+                raise SystemExit(f'{path}: {e}')
+    return {}
 
 
 def load_games(path: str = GAMES_FILE) -> dict[str, GameInfo]:
@@ -73,7 +92,8 @@ ARG_DIR_ROLES = (('paths', 'wad'), ('dir', 'wad'), ('exec_dir', 'exec'))
 KPKA_GAMES = games_with('tex_version')
 LANG_MODULE_GAMES = KPKA_GAMES
 REPACK_GAMES = ('ah',)
-TEXTURE_GAMES = tuple(g for g in GAME_INFO if g not in REPACK_GAMES)
+PAK_GAMES = ('bmw',)
+TEXTURE_GAMES = tuple(g for g in GAME_INFO if g not in REPACK_GAMES + PAK_GAMES)
 
 
 def add_game_arg(p: argparse.ArgumentParser, games: tuple[str, ...] = tuple(GAME_INFO)) -> None:
@@ -801,6 +821,141 @@ def _mipdrop_ah(args) -> int:
     return 0
 
 
+def _wukong_keep_original(path: str, args, manifest: dict | None) -> None:
+    if manifest is None:
+        return
+    name = os.path.basename(path)
+    bpath = os.path.join(args.backup, name)
+    if name in manifest['files'] or os.path.exists(bpath):
+        return
+    shutil.copy2(path, bpath)
+    manifest['files'][name] = {'target_dir': os.path.dirname(path), 'size': os.path.getsize(path)}
+    _save_manifest(args.backup, manifest)
+
+
+def _wukong_sidecars(paks: list[str], args, manifest: dict | None) -> bool:
+    from .package.modules import wukong as wpak
+    if not paks:
+        return True
+    out_dir = getattr(args, 'out', None)
+    game_dir = os.path.dirname(paks[0])
+    sizes: dict[str, int] = {}
+    try:
+        for path in paks:
+            sig = wpak.sig_path(path)
+            if not os.path.exists(sig):
+                continue
+            head, _ = wpak.read_sig(sig)
+            written = os.path.join(out_dir, os.path.basename(path)) if out_dir else path
+            data = wpak.sig_bytes(head, wpak.chunk_crcs(written))
+            dst = os.path.join(out_dir, os.path.basename(sig)) if out_dir else sig
+            if not out_dir:
+                _wukong_keep_original(sig, args, manifest)
+            with open(dst + '.gowshrink.tmp', 'wb') as f:
+                f.write(data)
+            os.replace(dst + '.gowshrink.tmp', dst)
+            sizes[os.path.basename(path)] = os.path.getsize(written)
+            sizes[os.path.basename(sig)] = len(data)
+            print(f'  {os.path.basename(sig)}: chunk checksums updated')
+        fh = os.path.join(game_dir, wpak.FILEHASH)
+        dst = os.path.join(out_dir, wpak.FILEHASH) if out_dir else fh
+        src = dst if os.path.exists(dst) else fh
+        if os.path.exists(src):
+            rows = wpak.read_filehash(src)
+            new = wpak.update_filehash(rows, sizes)
+            if new != rows:
+                if not out_dir:
+                    _wukong_keep_original(fh, args, manifest)
+                with open(dst + '.gowshrink.tmp', 'w', encoding='utf-8', newline='') as f:
+                    f.write(wpak.filehash_text(new))
+                os.replace(dst + '.gowshrink.tmp', dst)
+                print(f'  {wpak.FILEHASH}: {sum(a != b for a, b in zip(rows, new))} sizes updated')
+    except Exception as e:
+        print(f'  [FAIL] signature or file size list: {type(e).__name__}: {e}')
+        return False
+    return True
+
+
+def _mipdrop_wukong(args) -> int:
+    from .mipdrop.modules import wukong as mw
+    from .mipdrop.ue4 import PackageError
+    from .package import uepak
+    from .package.modules import wukong as wpak
+    policy = policy_from(args)
+    if bool(args.out) == bool(args.in_place):
+        raise SystemExit('specify exactly one of --out DIR or --in-place')
+    paks = wpak.find_paks(args.paths)
+    if not paks:
+        raise SystemExit('no .pak files found in ' + ', '.join(args.paths))
+    sources = _re8_sources(args.backup, paks) if args.in_place else {}
+    folders = sorted({os.path.dirname(os.path.abspath(p)) for p in paks})
+    try:
+        split = mw.split_packages([wpak.open_pak(p) for p in wpak.find_paks(folders)])
+    except (uepak.PakError, OSError) as e:
+        raise SystemExit(f'[FAIL] {e}')
+    plans = []
+    by_res: collections.Counter = collections.Counter()
+    for path in paks:
+        source = sources.get(path, path)
+        try:
+            plan = mw.plan_pak(path, source, policy, split,
+                               Progress(f'reading {os.path.basename(path)}', rate=False))
+        except (uepak.PakError, PackageError, mw.TextureError, OSError) as e:
+            raise SystemExit(f'[FAIL] {os.path.basename(path)}: {e}')
+        if not plan.textures and source == path:
+            continue
+        note = ' (source: backup)' if source != path else ''
+        vt = sum(t.virtual for t in plan.textures)
+        print(f'{os.path.basename(path)}: {len(plan.textures)} textures ({vt} virtual), '
+              f'saves {fmt_size(plan.removed)}{note}')
+        if plan.ui:
+            print(f'  {plan.ui} UI textures left as they are')
+        if plan.split:
+            print(f'  {plan.split} textures whose files are spread over several paks left as they are')
+        for reason, n in sorted(plan.skipped.items(), key=lambda x: -x[1]):
+            print(f'  [SKIP] {n} textures: {reason}')
+        for t in plan.textures:
+            by_res[(t.max_dim, t.max_dim >> t.drop)] += 1
+        plans.append(plan)
+    total = sum(p.removed for p in plans)
+    print(f'total: {sum(len(p.textures) for p in plans)} textures, saves {fmt_size(total)}')
+    for (a, b), n in sorted(by_res.items(), reverse=True):
+        print(f'  {a:5d} -> {b:5d}: {n} textures')
+    manifest = None if args.dry_run else _backup_manifest(args, args.in_place)
+    if args.out and not args.dry_run:
+        os.makedirs(args.out, exist_ok=True)
+    done = []
+    for plan in plans:
+        if args.dry_run:
+            break
+        path, source = plan.path, plan.source
+        print(os.path.basename(path))
+        before = os.path.getsize(path)
+        pak = plan.pak
+        if source != path:
+            current = wpak.open_pak(path)
+            gone = {p for p, _ in pak.files()} - {p for p, _ in current.files()}
+            if gone:
+                print(f'  {len(gone)} files that are no longer in the game pak are left out')
+                pak = uepak.without(pak, gone)
+        method = uepak.pak_method(pak)
+
+        def write(out, plan=plan, pak=pak, method=method):
+            return uepak.write(pak, plan.source, out, method, changes=plan.changes,
+                               progress=Progress('writing')).expect
+
+        def verify(out, expect, pak=pak):
+            return uepak.verify(out, pak, expect, progress=Progress('checking', rate=False))
+
+        if not _re8_rewrite(path, source, before, max(before, plan.pak.file_size), args, manifest,
+                            write=write, verify=verify, record={'policy': vars(policy)}):
+            return 1
+        done.append(path)
+    if not _wukong_sidecars(done, args, manifest):
+        return 1
+    return 0
+
+
 def cmd_lightmap(args) -> int:
     from .lightmap import ah as lm
     from .mipdrop import ue4
@@ -876,6 +1031,8 @@ def cmd_lightmap(args) -> int:
 def cmd_mipdrop(args) -> int:
     if args.game == 'ah':
         return _mipdrop_ah(args)
+    if args.game == 'bmw':
+        return _mipdrop_wukong(args)
     if args.game in KPKA_GAMES:
         return _mipdrop_re8(args)
     if args.game in ZEN_GAMES:
@@ -1690,4 +1847,14 @@ def main(argv: list[str] | None = None) -> int:
     resolve_dirs(args)
     if hasattr(args, 'games'):
         args.game = resolve_game(args)
+        keys = load_keys(args.game)
+        try:
+            if args.game in KPKA_GAMES and keys.get('pak_key'):
+                from .package import kpka
+                kpka.set_keys([kpka.parse_key(keys['pak_key'])])
+            if args.game in PAK_GAMES and keys.get('aes_key'):
+                from .package.modules import wukong
+                wukong.set_keys([wukong.parse_key(keys['aes_key'])])
+        except Exception as e:
+            raise SystemExit(f'{KEYS_NAME}: {args.game}: {e}')
     return args.func(args)

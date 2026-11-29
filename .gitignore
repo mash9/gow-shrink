@@ -30,3 +30,6 @@ backup/
 .idea/
 Thumbs.db
 desktop.ini
+
+# Local keys (not committed)
+keys.json

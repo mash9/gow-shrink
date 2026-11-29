@@ -20,6 +20,7 @@ TOOL_FLAG = '--tool'
 ROOT_DIR = getattr(sys, '_MEIPASS', '') if FROZEN else os.path.dirname(os.path.abspath(__file__))
 GAMES_FILE = os.path.join(ROOT_DIR, 'tool', 'games.json')
 SETTINGS_FILE = os.path.join(os.path.expanduser('~'), '.gow-shrink.json')
+KEYS_FILE = os.path.join(os.path.dirname(os.path.abspath(sys.executable)) if FROZEN else ROOT_DIR, 'keys.json')
 
 C = {
     'bg': '#0e1014',
@@ -68,11 +69,17 @@ class Step:
     choice_default: tuple[str, ...] = ()
     choice_options: tuple[tuple[str, str], ...] = ()
     choice_sizes: tuple[float, ...] = ()
+    choice_always: tuple[tuple[str, str], ...] = ()
+
+    def kept(self, selected) -> list[str]:
+        picked = [v for v, _ in self.choice_options if v in selected]
+        return [v for v, _ in self.choice_always] + picked if self.choice_always else picked or [self.choice_empty]
 
     def saved_for(self, selected) -> str:
         if not self.choice_sizes:
             return self.saved
-        gib = sum(size for (v, _), size in zip(self.choice_options, self.choice_sizes) if v not in selected)
+        kept = self.kept(selected)
+        gib = sum(size for (v, _), size in zip(self.choice_options, self.choice_sizes) if v not in kept)
         return f'{gib:.1f} GiB'
 
     def expand(self, selected) -> list[str]:
@@ -81,8 +88,7 @@ class Step:
             if a != '{choices}':
                 out.append(a)
                 continue
-            values = [v for v, _ in self.choice_options if v in selected] or [self.choice_empty]
-            for v in values:
+            for v in self.kept(selected):
                 out += [self.choice_arg, v]
         return out
 
@@ -93,7 +99,14 @@ def _step(s: dict) -> Step:
                 tuple(s.get('requires', ())), s.get('repeat_warning', ''), c.get('arg', ''), c.get('empty', ''),
                 tuple(c.get('default', ())), tuple((o[0], o[1]) for o in c.get('options', ())),
                 tuple(float(o[2]) for o in c.get('options', ())) if all(len(o) > 2 for o in c.get('options', ()))
-                else ())
+                else (), tuple((o[0], o[1]) for o in c.get('always', ())))
+
+
+@dataclass(frozen=True)
+class KeySpec:
+    name: str
+    title: str
+    size: int
 
 
 @dataclass(frozen=True)
@@ -104,6 +117,7 @@ class Game:
     requires: tuple[str, ...]
     install_dirs: tuple[str, ...]
     steps: tuple[Step, ...]
+    keys: tuple[KeySpec, ...] = ()
 
 
 def load_games(path: str = GAMES_FILE) -> list[Game]:
@@ -112,12 +126,45 @@ def load_games(path: str = GAMES_FILE) -> list[Game]:
     games = []
     for key, g in raw.items():
         app = g.get('app')
-        if not app:
+        if not app or g.get('hide'):
             continue
         steps = tuple(_step(s) for s in app.get('steps', ()))
         games.append(Game(key, app.get('name', g.get('title', key)), g['exe'], tuple(app.get('requires', ())),
-                          tuple(os.path.normpath(d) for d in app.get('install_dirs', ())), steps))
+                          tuple(os.path.normpath(d) for d in app.get('install_dirs', ())), steps,
+                          tuple(KeySpec(k['name'], k.get('title', k['name']), int(k['bytes'])) for k in g.get('keys', ()))))
     return games
+
+
+def load_keys(path: str | None = None) -> dict:
+    try:
+        with open(path or KEYS_FILE, encoding='utf-8') as f:
+            data = json.load(f)
+    except FileNotFoundError:
+        return {}
+    if not isinstance(data, dict):
+        raise ValueError('the top level is not an object')
+    return data
+
+
+def save_key(game: str, name: str, value: str, path: str | None = None) -> None:
+    path = path or KEYS_FILE
+    data = load_keys(path)
+    entry = data.get(game) if isinstance(data.get(game), dict) else {}
+    entry[name] = value
+    data[game] = entry
+    tmp = path + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump({k: data[k] for k in sorted(data)}, f, indent=2)
+        f.write('\n')
+    os.replace(tmp, path)
+
+
+def parse_hex_key(text: str, size: int) -> str | None:
+    t = ''.join(text.split()).lower()
+    t = t[2:] if t.startswith('0x') else t
+    if len(t) != size * 2 or any(c not in '0123456789abcdef' for c in t):
+        return None
+    return t
 
 
 def load_settings() -> dict:
@@ -802,8 +849,72 @@ class App:
             self.backup_dir = os.path.normpath(d)
             self._update_backup()
 
+    def _ensure_keys(self, g: Game) -> bool:
+        try:
+            have = load_keys().get(g.key) or {}
+        except (OSError, ValueError) as e:
+            messagebox.showerror(f'{g.name} · Key', f'{KEYS_FILE} could not be read:\n{e}')
+            return False
+        for spec in g.keys:
+            if isinstance(have, dict) and parse_hex_key(str(have.get(spec.name, '')), spec.size):
+                continue
+            value = self._ask_key(g, spec)
+            if value is None:
+                return False
+            try:
+                save_key(g.key, spec.name, value)
+            except (OSError, ValueError) as e:
+                messagebox.showerror(f'{g.name} · Key', f'The key could not be saved to {KEYS_FILE}:\n{e}')
+                return False
+        return True
+
+    def _ask_key(self, g: Game, spec: KeySpec) -> str | None:
+        win = tk.Toplevel(self.root, bg=C['card'])
+        win.title(f'{g.name} · Key')
+        win.transient(self.root)
+        win.resizable(False, False)
+        result: list[str] = []
+        body = tk.Frame(win, bg=C['card'])
+        body.pack(fill='both', expand=True, padx=px(20), pady=px(18))
+        self._label(body, f'{g.name} needs a key', 'step').pack(anchor='w')
+        self._label(body, f'{spec.title}: {spec.size} bytes as {spec.size * 2} hex digits (spaces are allowed). '
+                          f'It is not included with this tool. It is saved to {KEYS_FILE}.',
+                    'small', 'muted', justify='left', wraplength=px(460)).pack(anchor='w', pady=(px(6), px(10)))
+        text = tk.Text(body, width=64, height=5 if spec.size > 32 else 2, wrap='char', font=self.f['mono'],
+                       bg=C['console'], fg=C['text'], insertbackground=C['text'], relief='flat',
+                       highlightthickness=1, highlightbackground=C['line'], highlightcolor=C['accent'])
+        text.pack(fill='x')
+        error = self._label(body, '', 'small', 'err')
+        error.pack(anchor='w', pady=(px(6), 0))
+        buttons = tk.Frame(body, bg=C['card'])
+        buttons.pack(anchor='e', pady=(px(12), 0))
+
+        def save() -> None:
+            value = parse_hex_key(text.get('1.0', 'end'), spec.size)
+            if value is None:
+                got = len(''.join(text.get('1.0', 'end').split()))
+                error.configure(text=f'Enter exactly {spec.size * 2} hex digits (got {got} characters).')
+                return
+            result.append(value)
+            win.destroy()
+
+        Button(buttons, 'Cancel', win.destroy, 'ghost', self.f['small'], height=30).pack(side='right')
+        Button(buttons, 'Save and continue', save, 'primary', self.f['small'], height=30).pack(
+            side='right', padx=(0, px(8)))
+        win.bind('<Escape>', lambda _: win.destroy())
+        win.update_idletasks()
+        x = self.root.winfo_rootx() + (self.root.winfo_width() - win.winfo_width()) // 2
+        y = self.root.winfo_rooty() + (self.root.winfo_height() - win.winfo_height()) // 3
+        win.geometry(f'+{max(x, 0)}+{max(y, 0)}')
+        text.focus_set()
+        win.grab_set()
+        self.root.wait_window(win)
+        return result[0] if result else None
+
     def _run_step(self, st: Step) -> None:
         g = self.games[self.game.get()]
+        if not self._ensure_keys(g):
+            return
         chosen = self.choices.get(f'{g.key}/{st.id}', set())
         args = [a.replace('{game_dir}', self.dirs[g.key]) for a in st.expand(chosen)] + ['--game', g.key]
         if self.use_backup.get():
@@ -818,7 +929,8 @@ class App:
             where = 'No backup: the original files are replaced or deleted and cannot be restored.'
         again = ''
         if st.choice_options:
-            labels = [label for v, label in st.choice_options if v in chosen]
+            kept = st.kept(chosen)
+            labels = [label for v, label in st.choice_always + st.choice_options if v in kept]
             again += f'\n\nKept: {", ".join(labels) if labels else "none of the listed choices"}'
         if st.repeat_warning and self.status[(g.key, st.id)] == 'done':
             again = f'\n\nThis step already ran. {st.repeat_warning}'

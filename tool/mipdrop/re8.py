@@ -16,6 +16,10 @@ from ..package.kpka import Entry, Pak, PakError, Progress, path_hash, read_entry
 TEX_MAGIC = b'TEX\0'
 TEX_HEADER = 0x28
 TEX_MIP = struct.Struct('<QII')
+TEX_PACKED = struct.Struct('<II')
+PACKED_VERSIONS = frozenset({250813143, 251111100})
+GDEFLATE_MAGIC = b'\x04\xfb'
+GDEFLATE_TILE = 1 << 16
 MDF_MAGIC = b'MDF\0'
 BASE_PREFIX = 'natives/stm/'
 STREAM_PREFIX = 'natives/stm/streaming/'
@@ -36,6 +40,7 @@ class Tex:
     fmt: int
     flags: int
     table: tuple[tuple[int, int, int], ...]
+    packed: tuple[int, ...] = ()
 
     @property
     def header_size(self) -> int:
@@ -45,6 +50,9 @@ class Tex:
     def data_size(self) -> int:
         return self.header_size + sum(t[2] for t in self.table)
 
+    def stored_size(self, index: int) -> int:
+        return self.packed[index] if self.packed else self.table[index][2]
+
     def max_dim(self, level: int = 0) -> int:
         return max(self.width >> level, self.height >> level, 1)
 
@@ -53,10 +61,15 @@ class Tex:
         return bool(self.flags & 1)
 
 
-def tex_header_size(head: bytes) -> int:
+def is_packed(version: int) -> bool:
+    return version in PACKED_VERSIONS
+
+
+def tex_header_size(head: bytes, version: int) -> int:
     if len(head) < TEX_HEADER or head[:4] != TEX_MAGIC:
         raise TexError('not a TEX resource')
-    return TEX_HEADER + TEX_MIP.size * head[14] * (head[15] >> 4)
+    n = head[14] * (head[15] >> 4)
+    return TEX_HEADER + (TEX_MIP.size + (TEX_PACKED.size if is_packed(version) else 0)) * n
 
 
 def tex_suffix(version: int) -> str:
@@ -65,38 +78,87 @@ def tex_suffix(version: int) -> str:
 
 def read_tex(f, e: Entry, version: int) -> Tex:
     head = read_head(f, e, 64)
-    hs = tex_header_size(head)
+    hs = tex_header_size(head, version)
     if hs > len(head):
         head = read_head(f, e, hs)
     return parse_tex(head[:hs], version, e.size)
 
 
 def parse_tex(head: bytes, version: int, size: int | None = None) -> Tex:
-    hs = tex_header_size(head)
+    hs = tex_header_size(head, version)
     found, width, height, depth = struct.unpack_from('<IHHH', head, 4)
     if found != version:
         raise TexError(f'TEX version {found}, expected {version}')
     if len(head) < hs:
         raise TexError('header is cut short')
     images, mips = head[14], head[15] >> 4
+    n = images * mips
     fmt = struct.unpack_from('<I', head, 0x10)[0]
     flags = struct.unpack_from('<I', head, 0x1c)[0]
-    table = tuple(TEX_MIP.unpack_from(head, TEX_HEADER + TEX_MIP.size * i) for i in range(images * mips))
-    tex = Tex(width, height, depth, images, mips, fmt, flags, table)
+    table = tuple(TEX_MIP.unpack_from(head, TEX_HEADER + TEX_MIP.size * i) for i in range(n))
+    packed: tuple[int, ...] = ()
+    if is_packed(version):
+        base = TEX_HEADER + TEX_MIP.size * n
+        rows = [TEX_PACKED.unpack_from(head, base + TEX_PACKED.size * i) for i in range(n)]
+        pos = 0
+        for (cs, off), (_, _, sz) in zip(rows, table):
+            if off != pos:
+                raise TexError('packed mip data is not contiguous')
+            if not cs or (cs > sz and depth == 1):
+                raise TexError('packed mip is empty or larger than its raw size')
+            pos += cs
+        packed = tuple(cs for cs, _ in rows)
+    tex = Tex(width, height, depth, images, mips, fmt, flags, table, packed)
     if not mips or not images:
         raise TexError('no mips')
-    pos = hs
+    if packed and depth != 1:
+        return tex
+    pos = tex.header_size
     for off, pitch, sz in table:
         if off != pos:
             raise TexError('mip data is not contiguous')
         pos += sz
+    if packed:
+        pos += TEX_PACKED.size * n
     if size is not None and pos != size:
         raise TexError(f'mip data ends at {pos}, resource size is {size}')
     return tex
 
 
+def stored_length(tex: Tex) -> int:
+    if tex.packed:
+        return tex.header_size + TEX_PACKED.size * len(tex.packed) + sum(tex.packed)
+    return tex.data_size
+
+
+def resource_size(tex: Tex) -> int:
+    return tex.data_size + TEX_PACKED.size * len(tex.packed)
+
+
+def stream_size(head: bytes) -> int | None:
+    if len(head) < 8 or head[:2] != GDEFLATE_MAGIC:
+        return None
+    tiles = struct.unpack_from('<H', head, 2)[0]
+    last = (struct.unpack_from('<I', head, 4)[0] >> 2) & 0x3ffff
+    return (tiles - 1) * GDEFLATE_TILE + (last or GDEFLATE_TILE) if tiles else 0
+
+
+def load_tex(data: bytes, version: int) -> Tex:
+    tex = parse_tex(data, version)
+    if len(data) != stored_length(tex):
+        raise TexError(f'resource is {len(data)} bytes, its layout needs {stored_length(tex)}')
+    if tex.packed and tex.depth == 1:
+        pos = tex.header_size + TEX_PACKED.size * len(tex.packed)
+        for k, cs in enumerate(tex.packed):
+            raw = tex.table[k][2]
+            if cs != raw and stream_size(data[pos:pos + 8]) != raw:
+                raise TexError(f'packed mip {k} is not a GDeflate stream of {raw} bytes')
+            pos += cs
+    return tex
+
+
 def rebuild_tex(data: bytes, drop: int, version: int) -> bytes:
-    tex = parse_tex(data, version, len(data))
+    tex = load_tex(data, version)
     if drop <= 0:
         return data
     if drop >= tex.mips:
@@ -104,17 +166,29 @@ def rebuild_tex(data: bytes, drop: int, version: int) -> bytes:
     if tex.depth != 1:
         raise TexError('volume texture')
     keep = tex.mips - drop
-    kept = [tex.table[i * tex.mips + m] for i in range(tex.images) for m in range(drop, tex.mips)]
+    kept = [i * tex.mips + m for i in range(tex.images) for m in range(drop, tex.mips)]
     hs = TEX_HEADER + TEX_MIP.size * len(kept)
     head = bytearray(data[:TEX_HEADER])
     struct.pack_into('<HH', head, 8, max(tex.width >> drop, 1), max(tex.height >> drop, 1))
     head[15] = (keep << 4) | (data[15] & 0xf)
-    body = []
     pos = hs
-    for off, pitch, sz in kept:
+    for k in kept:
+        _, pitch, sz = tex.table[k]
         head += TEX_MIP.pack(pos, pitch, sz)
-        body.append(data[off:off + sz])
         pos += sz
+    if not tex.packed:
+        return bytes(head) + b''.join(data[tex.table[k][0]:tex.table[k][0] + tex.table[k][2]] for k in kept)
+    base = tex.header_size + TEX_PACKED.size * len(tex.packed)
+    starts = [0]
+    for cs in tex.packed:
+        starts.append(starts[-1] + cs)
+    pos = 0
+    body = []
+    for k in kept:
+        cs = tex.packed[k]
+        head += TEX_PACKED.pack(cs, pos)
+        body.append(data[base + starts[k]:base + starts[k] + cs])
+        pos += cs
     return bytes(head) + b''.join(body)
 
 
@@ -124,18 +198,17 @@ def check_tex(version: int, data: bytes) -> str | None:
     if struct.unpack_from('<I', data, 4)[0] != version or not data[14] or not data[15] >> 4:
         return None
     try:
-        parse_tex(data, version, len(data))
+        load_tex(data, version)
     except TexError as e:
         return f'texture: {e}'
     return None
 
 
-def _names_job(job: tuple[str, list[tuple[int, int, int, int]]]) -> set[str]:
+def _names_job(job: tuple[str, list[Entry]]) -> set[str]:
     path, items = job
     out: set[str] = set()
     with open(path, 'rb') as f:
-        for off, cs, size, attr in items:
-            e = Entry(0, 0, off, cs, size, attr, 0)
+        for e in items:
             if read_head(f, e, 4) != MDF_MAGIC:
                 continue
             try:
@@ -160,7 +233,7 @@ def clean_name(name: str) -> str:
 def texture_names(paks: dict[str, Pak], workers: int | None = None, progress: Progress | None = None) -> set[str]:
     jobs = []
     for src, pak in paks.items():
-        items = [(e.offset, e.csize, e.size, e.attr) for e in pak.unique() if e.size < (16 << 20)]
+        items = [e for e in pak.unique() if e.size < (16 << 20)]
         jobs += [(src, items[k:k + 2000]) for k in range(0, len(items), 2000)]
     names: set[str] = set()
     with ProcessPoolExecutor(max_workers=kpka.workers_for(workers)) as ex:
@@ -225,8 +298,11 @@ class PakPlan:
         for t in self.textures:
             if t.blob not in self.drops:
                 continue
-            removed = sum(t.tex.table[i * t.tex.mips + m][2] for i in range(t.tex.images) for m in range(t.drop))
-            saved += int(t.blob[1] * removed / max(t.tex.data_size, 1))
+            removed = sum(t.tex.stored_size(i * t.tex.mips + m) for i in range(t.tex.images) for m in range(t.drop))
+            if t.tex.packed:
+                saved += removed + (TEX_MIP.size + TEX_PACKED.size) * t.tex.images * t.drop
+            else:
+                saved += int(t.blob[1] * removed / max(t.tex.data_size, 1))
         return self.pak.file_size - saved
 
 
@@ -310,18 +386,17 @@ def make_plan(targets: list[str], context: list[str], policy, version: int, sour
     return plan
 
 
-def _rebuild_job(job: tuple[str, int, int, int, int, int, int]) -> tuple[bytes, int]:
-    src, off, cs, size, attr, drop, version = job
-    e = Entry(0, 0, off, cs, size, attr, 0)
+def _rebuild_job(job: tuple[str, Entry, int, int]) -> tuple[kpka.Payload, int]:
+    src, e, drop, version = job
     with open(src, 'rb') as f:
         data = read_entry(f, e)
     new = rebuild_tex(data, drop, version)
-    return kpka.encode(e.method, new), len(new)
+    return kpka.encode_entry(e, new), resource_size(parse_tex(new, version))
 
 
 def write(pp: PakPlan, out: str, progress: Progress | None = None, workers: int | None = None) -> dict:
-    sizes = {e.blob: (e.size, e.attr) for e in pp.pak.entries}
-    changes = {b: (pp.source, b[0], b[1], sizes[b][0], sizes[b][1], n, pp.version) for b, n in pp.drops.items()}
+    by_blob = {e.blob: e for e in pp.pak.entries}
+    changes = {b: (pp.source, by_blob[b], n, pp.version) for b, n in pp.drops.items()}
     return kpka.write(pp.pak, pp.source, out, changes, _rebuild_job, progress, workers)
 
 

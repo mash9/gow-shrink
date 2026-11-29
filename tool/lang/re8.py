@@ -213,21 +213,20 @@ def plan_removal(scans: list[PakSounds], keep: set[str]) -> None:
         ps.remove = [s for s in ps.sounds if not s.stub and s.languages and not (s.languages & keep)]
 
 
-def _stub_job(job: tuple[str, str, int, int, int, int]) -> tuple[bytes, int]:
-    kind, src, off, cs, size, attr = job
-    e = Entry(0, 0, off, cs, size, attr, 0)
+def _stub_job(job: tuple[str, str, Entry]) -> tuple[kpka.Payload, int]:
+    kind, src, e = job
     with open(src, 'rb') as f:
         if kind == 'pack':
             head = read_head(f, e, 8)
             data = pack_stub(read_head(f, e, pack_header_size(head)))
         else:
             data = bank_stub(read_entry(f, e))
-    return kpka.encode(e.method, data), len(data)
+    return kpka.encode_entry(e, data), len(data)
 
 
 def write(ps: PakSounds, out: str, progress: Progress | None = None, workers: int | None = None) -> dict:
-    meta = {e.blob: (e.size, e.attr) for e in ps.pak.entries}
-    changes = {s.blob: (s.kind, ps.source, s.blob[0], s.blob[1], *meta[s.blob]) for s in ps.remove}
+    by_blob = {e.blob: e for e in ps.pak.entries}
+    changes = {s.blob: (s.kind, ps.source, by_blob[s.blob]) for s in ps.remove}
     return kpka.write(ps.pak, ps.source, out, changes, _stub_job, progress, workers)
 
 
