@@ -1,10 +1,12 @@
 # repack: compress uncompressed .pak files
 
-`repack` compresses the uncompressed entries of Unreal Engine 4 `.pak` files. It works on Atomic Heart and Stellar Blade.
+`repack` compresses the uncompressed entries of Unreal Engine 4 `.pak` files. It works on Atomic Heart, Stellar Blade and SUCCUBUS.
 
 Back to the [README](../README.md).
 
 Verified in game (zlib), after `mipdrop --drop 1` and `lang --keep english`: the 19 paks went from 131.1 GiB to 57.7 GiB. `lightmap` was run after it on the compressed paks and also works. LZ4 (`--method lz4`) has not been tried.
+
+On SUCCUBUS, whose 19 paks are all uncompressed too, zlib was verified in game after `prune`, `mipdrop --drop 1` and `lightmap --drop 1`: the paks went from 33.79 GiB to 15.98 GiB.
 
 ## Why
 

@@ -385,16 +385,14 @@ class PakPlan:
         return sum(t.cut for t in self.textures)
 
 
-GAME_CONTENT = '/AtomicHeart/Content/'
+GAME_CONTENT = re.compile(r'^(?:\.\./)*(?!Engine/)[^/]+/Content/')
 UI_CLASSES = ('WidgetBlueprintGeneratedClass', 'SlateBrushAsset', 'SlateWidgetStyleAsset')
 MATERIAL_CLASSES = ('Material', 'MaterialInstanceConstant')
 
 
 def package_name(path: str) -> str | None:
-    i = path.find(GAME_CONTENT)
-    if i < 0:
-        return None
-    return '/Game/' + path[i + len(GAME_CONTENT):]
+    m = GAME_CONTENT.match(path)
+    return '/Game/' + path[m.end():] if m else None
 
 
 def references(s: Summary) -> set[str]:

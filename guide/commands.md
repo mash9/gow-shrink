@@ -1,6 +1,6 @@
 # Command line: recommended steps by game
 
-The commands below run the recommended steps of each game, the same ones the desktop app runs. The results of each step are in the [README](../README.md#what-the-steps-do).
+The commands below run the recommended steps of each game, the same ones the desktop app runs. What each step saves and how it was checked is in [games.md](games.md).
 
 Back to the [README](../README.md).
 
@@ -69,4 +69,15 @@ python -m pip install pyooz
 python -m tool mipdrop "<GameDir>" --drop 1 --in-place --game sb
 python -m tool lang "<GameDir>" --keep english --game sb
 python -m tool repack "<GameDir>" --game sb
+```
+
+## SUCCUBUS
+
+Verified in game with all four steps.
+
+```bat
+python -m tool prune "<GameDir>" --backup "<BackupDir>\prune" --game succubus
+python -m tool mipdrop "<GameDir>" --drop 1 --in-place --backup "<BackupDir>\mipdrop" --game succubus
+python -m tool lightmap "<GameDir>" --drop 1 --in-place --backup "<BackupDir>\lightmap" --game succubus
+python -m tool repack "<GameDir>" --backup "<BackupDir>\repack" --game succubus
 ```

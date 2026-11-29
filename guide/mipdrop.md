@@ -1,6 +1,6 @@
 # mipdrop: remove top texture mip levels
 
-`mipdrop` removes the top mip levels of every streamed texture and rewrites the `.texpack` files together with their `.toc` (God of War games), the `.pak` files (Resident Evil games and Atomic Heart) or the `.utoc`/`.ucas` containers (SILENT HILL f, Stellar Blade). It was called `shrink` before, and `shrink` still works as an alias.
+`mipdrop` removes the top mip levels of every streamed texture and rewrites the `.texpack` files together with their `.toc` (God of War games), the `.pak` files (Resident Evil games, Atomic Heart and SUCCUBUS) or the `.utoc`/`.ucas` containers (SILENT HILL f, Stellar Blade). It was called `shrink` before, and `shrink` still works as an alias.
 
 Back to the [README](../README.md).
 
@@ -38,7 +38,7 @@ python -m tool verify "<GameDir>"
 | `--in-place` | Replace the files in the game folder |
 | `--out DIR` | Write the results to another folder instead (originals untouched) |
 | `--backup DIR` | With `--in-place`, move the originals here so `restore` can put them back |
-| `--game ah` / `--game gow` / `--game gowr` / `--game re7` / `--game re8` / `--game shf` / `--game sb` | Refuse files that belong to another game (default: detect from the files) |
+| `--game ah` / `--game gow` / `--game gowr` / `--game re7` / `--game re8` / `--game shf` / `--game sb` / `--game succubus` | Refuse files that belong to another game (default: detect from the files) |
 | `--dry-run` | Print the plan without writing anything |
 
 ## Atomic Heart
@@ -226,6 +226,18 @@ How it works:
 - With `--backup`, `mipdrop` starts from the backed-up originals, which still hold every voice language. Run `lang` after `mipdrop`, and again if you run `mipdrop` once more.
 - The settings change is computed from the original values: the `.ini` gets a first line `; gow-shrink: texture mip bias lowered by N`, and a later run with another `--drop` resets the values from it. Only that one `.pak` entry changes; the rest of `pakchunk0-WindowsNoEditor.pak` is copied as it is, and with `--backup` the original `.pak` goes to the backup folder too.
 - `verify "<GameDir>" --game sb` decompresses every chunk and checks its hash; `--quick` checks only the layout and the container headers.
+
+## SUCCUBUS
+
+The paks have the same layout as Atomic Heart's, and the textures are handled the same way (see [Atomic Heart](#atomic-heart)). `--drop 1` has been verified in game, after `prune` and together with `lightmap` and `repack`.
+
+```bat
+python -m tool mipdrop "<GameDir>" --drop 1 --in-place --dry-run --game succubus
+python -m tool mipdrop "<GameDir>" --drop 1 --in-place --backup "<BackupDir>\mipdrop" --game succubus
+```
+
+- `--drop 1` removes 7.0 GiB of texture data from 3,063 textures (2048 -> 1024: 2,294), counting each package once. Run [`prune`](prune.md#succubus-copies-in-several-paks) first; on the original paks the dry run counts every copy of a package and shows a larger number.
+- The game has no texture quality bias of its own (all texture groups use `LODBias=0`), so the removed level is missing at every texture setting.
 
 ## Notes
 

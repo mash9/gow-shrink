@@ -643,5 +643,68 @@
         }
       ]
     }
+  },
+  "succubus": {
+    "title": "SUCCUBUS",
+    "exe": "Succubus.exe",
+    "dirs": {
+      "wad": "Succubus/Content/Paks",
+      "exec": "Succubus/Content/Paks"
+    },
+    "app": {
+      "name": "SUCCUBUS",
+      "requires": [],
+      "install_dirs": [],
+      "steps": [
+        {
+          "id": "prune",
+          "title": "Duplicate data",
+          "text": "Many packages are stored as byte-identical copies in several .pak files. Keeps one copy of each, in the .pak file with the lowest chunk number, and removes the others.",
+          "saved": "62.6 GiB",
+          "args": [
+            "prune",
+            "{game_dir}"
+          ]
+        },
+        {
+          "id": "mipdrop",
+          "title": "Textures",
+          "text": "Removes the top mip level of every streamed texture (textures used by the UI are left as they are) and rewrites the .pak files.",
+          "saved": "7.0 GiB",
+          "args": [
+            "mipdrop",
+            "{game_dir}",
+            "--drop",
+            "1",
+            "--in-place"
+          ],
+          "repeat_warning": "Without a backup, running it again removes one more mip level."
+        },
+        {
+          "id": "lightmap",
+          "title": "Lightmaps",
+          "text": "Removes the top mip level of the baked lightmap and shadowmap textures and rewrites the .pak files.",
+          "saved": "18.1 GiB",
+          "args": [
+            "lightmap",
+            "{game_dir}",
+            "--drop",
+            "1",
+            "--in-place"
+          ],
+          "repeat_warning": "Without a backup, running it again removes one more mip level."
+        },
+        {
+          "id": "repack",
+          "title": "Compress .pak files",
+          "text": "Compresses the entries of the uncompressed .pak files with zlib.",
+          "saved": "17.8 GiB",
+          "args": [
+            "repack",
+            "{game_dir}"
+          ]
+        }
+      ]
+    }
   }
 }

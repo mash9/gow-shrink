@@ -1,10 +1,10 @@
 # prune: remove replaced patch data
 
-`prune` removes the entries that a later patch pak replaces from `re_chunk_000.pak` and its `re_chunk_000.pak.patch_*.pak` updates. With `--dlc`, it also removes the entries of the DLC paks that are byte-identical copies of entries in the main paks. It works on Resident Evil 7 biohazard and Resident Evil Village.
+`prune` removes the entries that a later patch pak replaces from `re_chunk_000.pak` and its `re_chunk_000.pak.patch_*.pak` updates. With `--dlc`, it also removes the entries of the DLC paks that are byte-identical copies of entries in the main paks. It works on Resident Evil 7 biohazard and Resident Evil Village. On SUCCUBUS it removes the copies of packages that several `.pak` files hold ([below](#succubus-copies-in-several-paks)).
 
 Back to the [README](../README.md).
 
-Verified in game, with `mipdrop` and `lang` applied first: `--dlc` on Resident Evil 7 biohazard, the patch chain on Resident Evil Village.
+Verified in game, with `mipdrop` and `lang` applied first: `--dlc` on Resident Evil 7 biohazard, the patch chain on Resident Evil Village. On SUCCUBUS, verified in game as the first step, followed by `mipdrop`, `lightmap` and `repack`.
 
 ## What it removes
 
@@ -75,6 +75,32 @@ python -m tool prune "<GameDir>" --dlc --backup "<BackupDir>\prune" --game re7
 - The main paks are always read from the game folder. With `--backup`, the DLC paks are rebuilt from the originals in the backup folder.
 - Entries whose contents differ from the main paks are kept. Entries that only the DLC paks share with each other (about 0.57 GiB) are kept too: unlike the patch paks, a DLC pak may be read without the others.
 - It relies on the main pak copy being available whenever a DLC is played. This was verified in game on Resident Evil 7 biohazard; it has not been tried on Resident Evil Village.
+
+## SUCCUBUS: copies in several paks
+
+SUCCUBUS stores the assets each chunk needs inside that chunk's `.pak` file, so many packages are in several paks at once: 26,982 files, 62.6 GiB of extra copies, all byte-identical to each other. `prune` keeps one copy of each package and removes the others:
+
+| Pak | Files removed | Size |
+|---|---|---|
+| `pakchunk21-WindowsNoEditor.pak` | 7,098 | 26.33 GiB -> 24.60 GiB |
+| `pakchunk22`, `23`, `24` | 22,233-23,304 each | about 12.4 GiB -> about 4.5 GiB each |
+| `pakchunk1004` | 20,161 | 9.21 GiB -> 1.71 GiB |
+| `pakchunk1010` | 21,899 | 14.06 GiB -> 6.95 GiB |
+| `pakchunk1013` | 20,784 | 11.75 GiB -> 5.19 GiB |
+| `pakchunk1005`, `1008`, `1009`, `1012` | 16,638-16,708 each | about 4.1 GiB -> less than 0.25 GiB each |
+| `pakchunk1001`, `1007` | 293, 112 | less than 0.25 GiB each |
+| **Total** | | **62.63 GiB** |
+
+```bat
+python -m tool prune "<GameDir>" --dry-run --game succubus
+python -m tool prune "<GameDir>" --backup "<BackupDir>\prune" --game succubus
+```
+
+- The `.uasset`, `.uexp` and `.ubulk` of a package are kept or removed together, so each package stays whole in one pak and `mipdrop` and `lightmap` can still read it.
+- A package is removed only when every copy has the same files, and each file has the same size, compression and SHA-1 in its pak entry header. Copies that differ in any of these are kept.
+- The copy in the pak with the lowest chunk number is kept. The base game chunks (0, 10, 21-24) come before the DLC chunks (1001 and up), so the base game's assets stay in the base game paks. Assets that only DLC paks share are kept in the lowest-numbered DLC pak, so removing that DLC pak later would also take them away from the other DLC.
+- Only the entries are removed from each pak's index; the rest is copied as it is. Each new pak is checked before it replaces the original. Running `prune` again changes nothing.
+- Run it first: the later steps then work on each package once.
 
 ## Order with the other steps
 

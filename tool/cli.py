@@ -91,7 +91,9 @@ GAME_EXE = {g: i.exe for g, i in GAME_INFO.items()}
 ARG_DIR_ROLES = (('paths', 'wad'), ('dir', 'wad'), ('exec_dir', 'exec'))
 KPKA_GAMES = games_with('tex_version')
 LANG_MODULE_GAMES = KPKA_GAMES
-REPACK_GAMES = ('ah',)
+UE4_GAMES = ('ah', 'succubus')
+REPACK_GAMES = UE4_GAMES
+DEDUP_GAMES = ('succubus',)
 PAK_GAMES = ('bmw',)
 TEXTURE_GAMES = tuple(g for g in GAME_INFO if g not in REPACK_GAMES + PAK_GAMES)
 
@@ -617,6 +619,9 @@ def _mipdrop_re8(args) -> int:
 
     plan = _re8_plan(args, policy, use_backup=args.in_place)
     _re8_header(plan)
+    if not args.dry_run:
+        _check_space([(pp.path, os.path.getsize(pp.path), pp.estimate())
+                      for pp in plan.paks if pp.drops or pp.source != pp.path], args)
     for pp in plan.paks:
         if not pp.textures and pp.source == pp.path:
             continue
@@ -737,6 +742,63 @@ def _move(src: str, dst: str) -> None:
         os.remove(src)
 
 
+def _volume_dir(path: str) -> str:
+    d = os.path.abspath(path)
+    while not os.path.exists(d) and os.path.dirname(d) != d:
+        d = os.path.dirname(d)
+    return d
+
+
+def _pak_estimate(plan) -> int:
+    from .package import uepak
+    size = plan.pak.file_size
+    return size if uepak.compressed_count(plan.pak) else size - plan.removed
+
+
+def _check_space(items: list[tuple[str, int, int]], args) -> None:
+    out_dir = getattr(args, 'out', None)
+    backup = None if out_dir else getattr(args, 'backup', None)
+    used: collections.Counter = collections.Counter()
+    peak: collections.Counter = collections.Counter()
+    where: dict[int, str] = {}
+
+    def add(d: str, n: int) -> None:
+        d = _volume_dir(d)
+        v = os.stat(d).st_dev
+        where.setdefault(v, d)
+        used[v] += n
+        peak[v] = max(peak[v], used[v])
+
+    same_drive_backup = False
+    for path, before, after in items:
+        game_dir = os.path.dirname(os.path.abspath(path))
+        add(out_dir or game_dir, after)
+        if out_dir:
+            continue
+        if backup and not os.path.exists(os.path.join(backup, os.path.basename(path))):
+            if os.stat(_volume_dir(backup)).st_dev == os.stat(game_dir).st_dev:
+                same_drive_backup = True
+            else:
+                add(backup, before)
+                add(game_dir, -before)
+        else:
+            add(game_dir, -before)
+    short = []
+    for v, need in peak.items():
+        free = shutil.disk_usage(where[v]).free
+        if need > 0 and free < need + (1 << 30):
+            short.append(f'{where[v]}: {fmt_size(free).strip()} free, needs {fmt_size(need).strip()} + 1 GiB margin')
+    if not short:
+        if items:
+            print(f'free disk space checked for {len(items)} files')
+        return
+    msg = 'not enough free disk space; nothing was written:\n  ' + '\n  '.join(short)
+    if same_drive_backup:
+        msg += ('\nthe originals are moved into the backup folder on the same drive and keep their space; '
+                'delete backups you no longer need, choose a backup folder on another drive, or run without a backup')
+    raise SystemExit(msg)
+
+
 def _check_free(directory: str, need: int) -> None:
     free = shutil.disk_usage(directory).free
     if free < need + (1 << 30):
@@ -789,6 +851,7 @@ def _mipdrop_ah(args) -> int:
         print(f'  {a:5d} -> {b:5d}: {n} textures')
     if args.dry_run or not plans:
         return 0
+    _check_space([(p.path, os.path.getsize(p.path), _pak_estimate(p)) for p in plans], args)
     manifest = _backup_manifest(args, args.in_place)
     if args.out:
         os.makedirs(args.out, exist_ok=True)
@@ -814,7 +877,7 @@ def _mipdrop_ah(args) -> int:
         def verify(out, expect, pak=pak):
             return uepak.verify(out, pak, expect, progress=Progress('checking', rate=False))
 
-        ok = _re8_rewrite(path, source, before, max(before, plan.pak.file_size), args, manifest,
+        ok = _re8_rewrite(path, source, before, _pak_estimate(plan), args, manifest,
                           write=write, verify=verify, record={'policy': vars(policy)})
         if not ok:
             return 1
@@ -921,6 +984,8 @@ def _mipdrop_wukong(args) -> int:
     print(f'total: {sum(len(p.textures) for p in plans)} textures, saves {fmt_size(total)}')
     for (a, b), n in sorted(by_res.items(), reverse=True):
         print(f'  {a:5d} -> {b:5d}: {n} textures')
+    if not args.dry_run:
+        _check_space([(p.path, os.path.getsize(p.path), _pak_estimate(p)) for p in plans], args)
     manifest = None if args.dry_run else _backup_manifest(args, args.in_place)
     if args.out and not args.dry_run:
         os.makedirs(args.out, exist_ok=True)
@@ -947,7 +1012,7 @@ def _mipdrop_wukong(args) -> int:
         def verify(out, expect, pak=pak):
             return uepak.verify(out, pak, expect, progress=Progress('checking', rate=False))
 
-        if not _re8_rewrite(path, source, before, max(before, plan.pak.file_size), args, manifest,
+        if not _re8_rewrite(path, source, before, _pak_estimate(plan), args, manifest,
                             write=write, verify=verify, record={'policy': vars(policy)}):
             return 1
         done.append(path)
@@ -996,6 +1061,7 @@ def cmd_lightmap(args) -> int:
         print(f'  {a:5d} -> {b:5d}: {n} textures')
     if args.dry_run or not plans:
         return 0
+    _check_space([(p.path, os.path.getsize(p.path), _pak_estimate(p)) for p in plans], args)
     manifest = _backup_manifest(args, args.in_place)
     if args.out:
         os.makedirs(args.out, exist_ok=True)
@@ -1021,7 +1087,7 @@ def cmd_lightmap(args) -> int:
         def verify(out, expect, pak=pak):
             return uepak.verify(out, pak, expect, progress=Progress('checking', rate=False))
 
-        ok = _re8_rewrite(path, source, before, max(before, plan.pak.file_size), args, manifest,
+        ok = _re8_rewrite(path, source, before, _pak_estimate(plan), args, manifest,
                           write=write, verify=verify, record={'lightmap': vars(policy)})
         if not ok:
             return 1
@@ -1029,7 +1095,7 @@ def cmd_lightmap(args) -> int:
 
 
 def cmd_mipdrop(args) -> int:
-    if args.game == 'ah':
+    if args.game in UE4_GAMES:
         return _mipdrop_ah(args)
     if args.game == 'bmw':
         return _mipdrop_wukong(args)
@@ -1231,7 +1297,59 @@ def cmd_wadsync(args) -> int:
     return 0 if _wadsync(args.dir, args.backup, None, dry_run=args.dry_run) else 1
 
 
+def _prune_ue4(args) -> int:
+    from .package import uepak
+    from .prune import ue4 as prune_ue4
+    paks = uepak.find_paks([args.dir])
+    if not paks:
+        raise SystemExit(f'no .pak files found in {args.dir}')
+    try:
+        plan = prune_ue4.scan(paks, Progress('comparing the copies', rate=False))
+    except (uepak.PakError, OSError) as e:
+        raise SystemExit(f'[FAIL] {e}')
+    print(f'{plan.groups} packages are stored in several .pak files; one copy of each is kept')
+    for reason, n in sorted(plan.skipped.items(), key=lambda x: -x[1]):
+        print(f'  [SKIP] {n} packages: {reason}')
+    total = 0
+    for d in plan.paks:
+        if not d.remove:
+            continue
+        before = os.path.getsize(d.path)
+        note = ' (no files left; the file is kept as an empty pak)' if d.emptied else ''
+        print(f'{os.path.basename(d.path)}: {len(d.remove)} files, '
+              f'{fmt_size(before)} -> {fmt_size(before - d.saved())}{note}')
+        total += d.saved()
+    print(f'total saved {fmt_size(total)}')
+    if args.dry_run:
+        return 0
+    if not total:
+        print('nothing to remove')
+        return 0
+    _check_space([(d.path, os.path.getsize(d.path), os.path.getsize(d.path) - d.saved())
+                  for d in plan.paks if d.remove], args)
+    manifest = _backup_manifest(args)
+    for d in plan.paks:
+        if not d.remove:
+            continue
+        print(os.path.basename(d.path))
+        before = os.path.getsize(d.path)
+        pak = uepak.without(d.pak, d.remove)
+
+        def write(out, pak=pak, d=d):
+            return uepak.write(pak, d.path, out, None, progress=Progress('writing')).expect
+
+        def verify(out, expect, pak=pak):
+            return uepak.verify(out, pak, expect, progress=Progress('checking', rate=False))
+
+        if not _re8_rewrite(d.path, d.path, before, before - d.saved(), args, manifest,
+                            write=write, verify=verify, record={'prune': 'copies'}):
+            return 1
+    return 0
+
+
 def cmd_prune(args) -> int:
+    if args.game in DEDUP_GAMES:
+        return _prune_ue4(args)
     from .package import kpka
     from .prune import re8 as prune_re8
     _, context = _re8_targets([args.dir], args.game)
@@ -1272,6 +1390,8 @@ def cmd_prune(args) -> int:
     if not total and all(d.source == d.path for d in plans):
         print('nothing to remove')
         return 0
+    _check_space([(d.path, os.path.getsize(d.path), d.pak.file_size - d.saved())
+                  for d in plans if d.remove or d.source != d.path], args)
     manifest = _backup_manifest(args)
     for d in plans:
         if not d.remove and d.source == d.path:
@@ -1448,6 +1568,8 @@ def _lang_re8(args) -> int:
         print('nothing to remove')
         return 0
 
+    _check_space([(ps.path, os.path.getsize(ps.path), ps.pak.file_size - ps.saved())
+                  for ps in scans if ps.remove or ps.source != ps.path], args)
     manifest = _backup_manifest(args)
     for ps in scans:
         if not ps.remove and ps.source == ps.path:
@@ -1513,6 +1635,8 @@ def _lang_ah(args) -> int:
     if not freed:
         print('nothing to remove')
         return 0
+    _check_space([(ps.path, os.path.getsize(ps.path), os.path.getsize(ps.path) - ps.saved())
+                  for ps in scans if ps.remove], args)
     manifest = _backup_manifest(args)
     for ps in scans:
         if not ps.remove:
@@ -1528,8 +1652,8 @@ def _lang_ah(args) -> int:
         def verify(out, expect, pak=pak):
             return uepak.verify(out, pak, expect, progress=Progress('checking', rate=False))
 
-        ok = _re8_rewrite(ps.path, ps.path, before, before, args, manifest, write=write, verify=verify,
-                          record={'keep': sorted(keep)})
+        ok = _re8_rewrite(ps.path, ps.path, before, before - ps.saved(), args, manifest, write=write,
+                          verify=verify, record={'keep': sorted(keep)})
         if not ok:
             return 1
     print(f'freed about {fmt_size(freed)}' + (' (after deleting the backup folder)' if args.backup else ''))
@@ -1578,6 +1702,8 @@ def _lang_sb(args) -> int:
         print('nothing to remove')
         return 0
 
+    _check_space([(cs.ucas, os.path.getsize(cs.ucas), os.path.getsize(cs.ucas) - cs.saved())
+                  for cs in scans if cs.remove], args)
     manifest = _backup_manifest(args)
     for cs in scans:
         if not cs.remove:
@@ -1722,6 +1848,7 @@ def cmd_repack(args) -> int:
           f'(saves about {fmt_size(total_before - total_after)}, estimated from samples)')
     if args.dry_run or not plans:
         return 0
+    _check_space([(path, before, after) for path, _, _, before, after in plans], args)
     manifest = _backup_manifest(args)
     for path, source, pak, before, after in plans:
         print(os.path.basename(path))
@@ -1736,7 +1863,7 @@ def cmd_repack(args) -> int:
             return uepak.verify(out, pak, expect, workers=args.workers,
                                 progress=Progress('checking', rate=False))
 
-        ok = _re8_rewrite(path, source, before, before, args, manifest, write=write, verify=verify,
+        ok = _re8_rewrite(path, source, before, after, args, manifest, write=write, verify=verify,
                           record={'repack': args.method, 'level': args.level})
         if not ok:
             return 1
@@ -1745,7 +1872,8 @@ def cmd_repack(args) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m tool", description='Install size reduction tool for Atomic Heart, God of War (2018), God of War Ragnarok, '
-                                             'SILENT HILL f, Stellar Blade, Resident Evil Village and Resident Evil 7 on PC')
+                                             'SILENT HILL f, Stellar Blade, SUCCUBUS, Resident Evil Village and '
+                                             'Resident Evil 7 on PC')
     sub = ap.add_subparsers(dest='cmd', required=True)
 
     p = sub.add_parser('scan', help='report estimated sizes after removal')
@@ -1800,20 +1928,21 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument('--backup', metavar='DIR',
                    help='move removed files and folders (re7/re8: the original .pak files) here instead of deleting them')
     p.add_argument('--dry-run', action='store_true', help='print the plan without changing anything')
-    add_game_arg(p, games_with('lang') + LANG_MODULE_GAMES + REPACK_GAMES + ('sb',))
+    add_game_arg(p, games_with('lang') + LANG_MODULE_GAMES + ('ah', 'sb'))
     p.set_defaults(func=cmd_lang)
 
-    p = sub.add_parser('prune', help='(re7/re8) remove pak entries that a later patch pak replaces')
+    p = sub.add_parser('prune', help='(re7/re8) remove pak entries that a later patch pak replaces; '
+                                     '(succubus) remove the copies of packages stored in several .pak files')
     p.add_argument('dir', help='game folder')
     p.add_argument('--backup', metavar='DIR',
                    help='backup folder for the original .pak files; without it originals are replaced')
     p.add_argument('--dlc', action='store_true',
                    help='also remove entries of the dlc paks that are byte-identical to the main paks')
     p.add_argument('--dry-run', action='store_true', help='print the plan without writing anything')
-    add_game_arg(p, KPKA_GAMES)
+    add_game_arg(p, KPKA_GAMES + DEDUP_GAMES)
     p.set_defaults(func=cmd_prune)
 
-    p = sub.add_parser('lightmap', help='(ah) remove top mip levels of the baked lightmap and shadowmap textures')
+    p = sub.add_parser('lightmap', help='(ah, succubus) remove top mip levels of the baked lightmap and shadowmap textures')
     p.add_argument('paths', nargs='+', help='game folder, .pak files or folders')
     add_policy_args(p)
     p.add_argument('--out', metavar='DIR', help='write results to this folder (originals untouched)')
@@ -1825,7 +1954,7 @@ def main(argv: list[str] | None = None) -> int:
     add_game_arg(p, REPACK_GAMES)
     p.set_defaults(func=cmd_lightmap)
 
-    p = sub.add_parser('repack', help='(ah, sb) compress the uncompressed entries of Unreal Engine 4 .pak files')
+    p = sub.add_parser('repack', help='(ah, sb, succubus) compress the uncompressed entries of Unreal Engine 4 .pak files')
     p.add_argument('paths', nargs='+', help='game folder, .pak files or folders')
     p.add_argument('--method', choices=['zlib', 'lz4'], default='zlib',
                    help='compression method (default: zlib)')

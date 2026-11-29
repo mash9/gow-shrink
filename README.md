@@ -8,13 +8,16 @@ Game Optimization Wrench reduces the install size of PC games. It lowers texture
 
 | Game | Executable | Install size | After all steps |
 |---|---|---|---|
-| Atomic Heart | `AtomicHeart.exe` | about 158 GB | about 55 GB |
-| God of War (2018) | `GoW.exe` | about 65 GB | about 25 GB |
-| God of War Ragnarök | `GoWR.exe` | about 176 GB | about 70 GB |
-| Resident Evil 7 biohazard | `re7.exe` | about 65 GB | about 16 GB |
-| Resident Evil Village | `re8.exe` | about 38 GB | about 15 GB |
-| SILENT HILL f | `SHf.exe` | about 50 GB | about 27 GB |
-| Stellar Blade | `SB.exe` | about 65 GB | about 36 GB |
+| [Atomic Heart](guide/games.md#atomic-heart) | `AtomicHeart.exe` | about 158 GB | about 55 GB |
+| [God of War (2018)](guide/games.md#god-of-war-2018) | `GoW.exe` | about 65 GB | about 25 GB |
+| [God of War Ragnarök](guide/games.md#god-of-war-ragnarök) | `GoWR.exe` | about 176 GB | about 70 GB |
+| [Resident Evil 7 biohazard](guide/games.md#resident-evil-7-biohazard) | `re7.exe` | about 65 GB | about 16 GB |
+| [Resident Evil Village](guide/games.md#resident-evil-village) | `re8.exe` | about 38 GB | about 15 GB |
+| [SILENT HILL f](guide/games.md#silent-hill-f) | `SHf.exe` | about 50 GB | about 27 GB |
+| [Stellar Blade](guide/games.md#stellar-blade) | `SB.exe` | about 65 GB | about 36 GB |
+| [SUCCUBUS](guide/games.md#succubus) | `Succubus.exe` | about 124 GB | about 20 GB |
+
+The steps of each game, what they save and how they were checked are in [guide/games.md](guide/games.md).
 
 ### Unsupported games
 
@@ -46,82 +49,9 @@ With the switch off, the original files are replaced and cannot be restored exce
 ### Before you start
 
 - Close the game before running a step.
-- A step writes the new file next to the original and replaces the original only after the new file has been checked. Make sure the game's drive has enough free space for the largest file of the step (the output says how much it needs).
+- A step writes the new file next to the original and replaces the original only after the new file has been checked. Before writing anything, the step checks that the drives have enough free space for the whole step and stops with the amount it needs if they do not. With **Keep the original files** on a backup folder on the game's drive, the originals keep their space until you delete the backup folder, so the step needs room for all the new files at once; without a backup, it only needs room for one new file at a time.
 - A game update, or verifying the game files in the store, can put original files back. Run the steps again afterwards.
-
-## What the steps do
-
-The steps of each game, in the order the app runs them. Saved sizes are in GiB (1 GiB = 1024³ bytes).
-
-### Atomic Heart
-
-| Step | Saved | Status |
-|---|---|---|
-| Textures | 20.6 GiB (paks 151.7 → 131.1 GiB) | Verified in game |
-| Lightmaps | 30.7 GiB of texture data (12.3 GiB in compressed paks) | Verified in game |
-| Voice languages | about 15.1 GiB | Verified in game |
-| Compress .pak files | about 66.8 GiB on unmodified paks | Verified in game |
-
-All four steps were applied to one install and the game was played without problems; the 19 paks went from 151.7 GiB to 45.4 GiB (Textures 151.7 → 131.1 GiB, then Voice languages and Compress .pak files → 57.7 GiB, then Lightmaps → 45.4 GiB) and the whole game folder to about 55 GB. Lightmaps ran last here, on the compressed paks. The Voice languages and Compress .pak files values are estimates; after the texture and voice steps, compression saves less on its own. Textures used by the UI are left as they are. The voice step keeps English. Run the steps in the order shown (see [guide/repack.md](guide/repack.md#order-with-the-other-steps)).
-
-### God of War (2018)
-
-| Step | Saved | Status |
-|---|---|---|
-| Textures | 34.6 GiB | Verified in game |
-| Lighting volumes | 2.1 GiB | Verified in game |
-| Voice languages | 3.2 GiB | Verified in game |
-
-All three steps were applied to one install and the game was played through without problems. The texture step there was at a stronger level (2.92 GiB of textures), and `exec\` went from about 65 GB to 24 GB. The voice step keeps English.
-
-### God of War Ragnarök
-
-| Step | Saved | Status |
-|---|---|---|
-| Textures | 89.0 GiB | Verified in game |
-| Voice languages | 16.7 GiB | Verified in game |
-
-If the screen stays black after these steps, quit the game completely, end any `GoWR.exe` process that is still running (for example in Task Manager), and start the game again; it then shows normally. This appears to be a problem of the game itself rather than of the changed files. The voice step keeps English.
-
-### Resident Evil 7 biohazard
-
-| Step | Saved | Status |
-|---|---|---|
-| Textures | about 41.7 GiB | Verified in game |
-| Voice languages | about 1.8 GiB | Verified in game |
-| Duplicate DLC data | about 6.0 GiB after Textures (26.3 GiB on its own) | Verified in game |
-
-All three steps were applied to one install and the game ran normally. The `.pak` files went from 63.79 GiB to 14.81 GiB, and the whole game folder from about 65 GB to 16 GB. The DLC packs store byte-identical copies of many resources of `re_chunk_000.pak`; the last step removes those copies from the DLC packs and keeps the ones in `re_chunk_000.pak` (see [guide/prune.md](guide/prune.md#dlc-copies---dlc)). The voice step keeps English.
-
-### Resident Evil Village
-
-| Step | Saved | Status |
-|---|---|---|
-| Textures | 17.9 GiB | Verified in game |
-| Voice languages | 3.3 GiB | Verified in game |
-| Replaced patch data | 1.6 GiB | Verified in game |
-
-The texture step took the whole game folder from about 38 GB to 20 GB. The voice step keeps English and empties the voice packs and banks of the other eight languages inside the `.pak` files (see [guide/lang.md](guide/lang.md#resident-evil-village)). The last step removes the old copies of resources that a later patch pak replaces.
-
-### SILENT HILL f
-
-| Step | Saved | Status |
-|---|---|---|
-| Textures | 21.9 GiB | Verified in game |
-
-The voice-over is small (about 66 MB English, 90 MB Japanese), so there is no voice step for this game.
-
-### Stellar Blade
-
-| Step | Saved | Status |
-|---|---|---|
-| Textures | 23.3 GiB | Verified in game |
-| Voice languages | about 0.3 GiB per language removed (2.4 GiB keeping English) | Verified in game |
-| Compress .pak files | 0.5 GiB | Verified in game |
-
-All three steps were applied to one install (voice step keeping only Korean) and the game runs normally; the whole game folder went from about 65 GB to 36 GB.
-
-The texture step removes one mip level and lowers the game's texture quality settings by the same amount, so Low, Medium and High texture settings look as before and Very High loses one level (see [guide/mipdrop.md](guide/mipdrop.md#stellar-blade)). Without that settings change, removing levels made every setting look blurrier. The Korean voice-over is the game's original audio and is always kept. On the voice step, tick the other languages you want to keep; English is ticked by default. The last step compresses the shader archive, the only large file outside the `.ucas` containers.
+- God of War Ragnarök: if the screen stays black after the steps, quit the game, end any `GoWR.exe` process that is still running (for example in Task Manager) and start it again (see [guide/games.md](guide/games.md#god-of-war-ragnarök)).
 
 ## Command line
 
@@ -131,10 +61,10 @@ Every step can also be run from Command Prompt with Python 3.11+, and the comman
 |---|---|---|
 | [`mipdrop`](guide/mipdrop.md) | Removes the top mip levels of streamed textures | All |
 | [`lang`](guide/lang.md) | Removes voice languages you do not keep | All but SILENT HILL f |
-| [`lightmap`](guide/lightmap.md) | Removes the top mip levels of baked lightmaps and shadowmaps | Atomic Heart |
+| [`lightmap`](guide/lightmap.md) | Removes the top mip levels of baked lightmaps and shadowmaps | Atomic Heart, SUCCUBUS |
 | [`shvol`](guide/shvol.md) | Halves the resolution of the SH lighting volumes | God of War (2018) |
-| [`prune`](guide/prune.md) | Removes pak entries replaced by later patches or copied in DLC paks | Resident Evil 7, Resident Evil Village |
-| [`repack`](guide/repack.md) | Compresses uncompressed `.pak` entries | Atomic Heart, Stellar Blade |
+| [`prune`](guide/prune.md) | Removes pak entries replaced by later patches or copied in DLC paks, or copies of packages stored in several paks | Resident Evil 7, Resident Evil Village, SUCCUBUS |
+| [`repack`](guide/repack.md) | Compresses uncompressed `.pak` entries | Atomic Heart, Stellar Blade, SUCCUBUS |
 | `restore` | Puts the originals back from a backup folder | All |
 
 Extra Python packages for the command line: numpy (God of War 2018, SILENT HILL f), lz4 (God of War Ragnarök), pyooz (SILENT HILL f, Stellar Blade). The desktop app includes them all.

@@ -1,10 +1,10 @@
 # lightmap: remove top lightmap mip levels
 
-`lightmap` removes the top mip levels of the baked lightmap and shadowmap textures in the `*_BuiltData` packages and rewrites the `.pak` files. It works on Atomic Heart only. It is separate from [`mipdrop`](mipdrop.md), which handles the other textures and does not touch these.
+`lightmap` removes the top mip levels of the baked lightmap and shadowmap textures in the `*_BuiltData` packages and rewrites the `.pak` files. It works on Atomic Heart and SUCCUBUS. It is separate from [`mipdrop`](mipdrop.md), which handles the other textures and does not touch these.
 
 Back to the [README](../README.md).
 
-Verified in game: `--drop 1` was applied after `mipdrop --drop 1`, `lang --keep english` and `repack`, and the game was played without problems. The 19 paks went from 57.74 GiB to 45.44 GiB.
+Verified in game: `--drop 1` was applied after `mipdrop --drop 1`, `lang --keep english` and `repack`, and the game was played without problems. The 19 paks went from 57.74 GiB to 45.44 GiB. On SUCCUBUS, `--drop 1` after `prune` and `mipdrop --drop 1` (before `repack`) was also verified in game.
 
 ## What it changes
 
