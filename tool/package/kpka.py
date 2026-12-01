@@ -120,7 +120,7 @@ def open_table(raw: bytes, key: bytes, size: int, keys: Iterable[int]) -> tuple[
             fallback = dec, n
     if fallback is None:
         raise PakError('the entry table is encrypted and no pak key opens it; '
-                       'set "pak_key" for this game in keys.json')
+                       'pass the RSA public modulus of the .pak files with --key')
     return fallback
 
 
@@ -657,4 +657,4 @@ def verify(path: str, crcs: dict | None = None, deep: bool = True, deep_keys: se
                 progress(n, len(jobs))
             if len(errs) > 20:
                 break
-    return errs
+    return errs

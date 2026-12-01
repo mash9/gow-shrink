@@ -80,6 +80,12 @@ def load_games(path: str = GAMES_FILE) -> dict[str, GameInfo]:
             for g, v in raw.items()}
 
 
+def load_key_names(path: str = GAMES_FILE) -> dict[str, str]:
+    with open(path, encoding='utf-8') as f:
+        raw = json.load(f)
+    return {g: v['keys'][0]['name'] for g, v in raw.items() if v.get('keys')}
+
+
 def games_with(attr: str) -> tuple[str, ...]:
     return tuple(g for g, i in GAME_INFO.items() if getattr(i, attr) is not None)
 
@@ -91,10 +97,11 @@ GAME_EXE = {g: i.exe for g, i in GAME_INFO.items()}
 ARG_DIR_ROLES = (('paths', 'wad'), ('dir', 'wad'), ('exec_dir', 'exec'))
 KPKA_GAMES = games_with('tex_version')
 LANG_MODULE_GAMES = KPKA_GAMES
-UE4_GAMES = ('ah', 'succubus')
+UE4_GAMES = ('ah', 'succubus', 'lop')
 REPACK_GAMES = UE4_GAMES
-DEDUP_GAMES = ('succubus',)
+DEDUP_GAMES = ('succubus', 'lop')
 PAK_GAMES = ('bmw',)
+KEY_GAMES = load_key_names()
 TEXTURE_GAMES = tuple(g for g in GAME_INFO if g not in REPACK_GAMES + PAK_GAMES)
 
 
@@ -102,6 +109,10 @@ def add_game_arg(p: argparse.ArgumentParser, games: tuple[str, ...] = tuple(GAME
     names = ', '.join(f'{g} = {GAMES[g]}' for g in games)
     p.add_argument('--game', choices=list(games), default=None,
                    help=f'target game ({names}); default: detect from the files')
+    if any(g in KEY_GAMES for g in games):
+        p.add_argument('--key', metavar='HEX',
+                       help='key that opens the encrypted .pak files (lop, bmw: AES-256 key of the .pak index, '
+                            '64 hex digits; pragmata, re9: RSA public modulus of the .pak files, 256 hex digits)')
     p.set_defaults(games=games)
 
 
@@ -1336,7 +1347,8 @@ def _prune_ue4(args) -> int:
         pak = uepak.without(d.pak, d.remove)
 
         def write(out, pak=pak, d=d):
-            return uepak.write(pak, d.path, out, None, progress=Progress('writing')).expect
+            return uepak.write(pak, d.path, out, None, progress=Progress('writing'),
+                               compress_unchanged=False).expect
 
         def verify(out, expect, pak=pak):
             return uepak.verify(out, pak, expect, progress=Progress('checking', rate=False))
@@ -1977,13 +1989,22 @@ def main(argv: list[str] | None = None) -> int:
     if hasattr(args, 'games'):
         args.game = resolve_game(args)
         keys = load_keys(args.game)
+        source = KEYS_NAME
+        if getattr(args, 'key', None):
+            if args.game not in KEY_GAMES:
+                raise SystemExit(f'--key: {args.game} does not need a key')
+            keys = {**keys, KEY_GAMES[args.game]: args.key}
+            source = '--key'
         try:
             if args.game in KPKA_GAMES and keys.get('pak_key'):
                 from .package import kpka
                 kpka.set_keys([kpka.parse_key(keys['pak_key'])])
+            if args.game in UE4_GAMES and keys.get('aes_key'):
+                from .package import uepak
+                uepak.set_keys([uepak.parse_key(keys['aes_key'])])
             if args.game in PAK_GAMES and keys.get('aes_key'):
                 from .package.modules import wukong
                 wukong.set_keys([wukong.parse_key(keys['aes_key'])])
         except Exception as e:
-            raise SystemExit(f'{KEYS_NAME}: {args.game}: {e}')
+            raise SystemExit(f'{source}: {args.game}: {e}')
     return args.func(args)

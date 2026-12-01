@@ -1,6 +1,6 @@
 # mipdrop: remove top texture mip levels
 
-`mipdrop` removes the top mip levels of every streamed texture and rewrites the `.texpack` files together with their `.toc` (God of War games), the `.pak` files (Resident Evil games, Atomic Heart and SUCCUBUS) or the `.utoc`/`.ucas` containers (SILENT HILL f, Stellar Blade). It was called `shrink` before, and `shrink` still works as an alias.
+`mipdrop` removes the top mip levels of every streamed texture and rewrites the `.texpack` files together with their `.toc` (God of War games), the `.pak` files (Resident Evil games, Atomic Heart, SUCCUBUS and Lies of P) or the `.utoc`/`.ucas` containers (SILENT HILL f, Stellar Blade). It was called `shrink` before, and `shrink` still works as an alias.
 
 Back to the [README](../README.md).
 
@@ -38,7 +38,7 @@ python -m tool verify "<GameDir>"
 | `--in-place` | Replace the files in the game folder |
 | `--out DIR` | Write the results to another folder instead (originals untouched) |
 | `--backup DIR` | With `--in-place`, move the originals here so `restore` can put them back |
-| `--game ah` / `--game gow` / `--game gowr` / `--game re7` / `--game re8` / `--game shf` / `--game sb` / `--game succubus` | Refuse files that belong to another game (default: detect from the files) |
+| `--game ah` / `--game gow` / `--game gowr` / `--game re7` / `--game re8` / `--game shf` / `--game sb` / `--game succubus` / `--game lop` | Refuse files that belong to another game (default: detect from the files) |
 | `--dry-run` | Print the plan without writing anything |
 
 ## Atomic Heart
@@ -238,6 +238,19 @@ python -m tool mipdrop "<GameDir>" --drop 1 --in-place --backup "<BackupDir>\mip
 
 - `--drop 1` removes 7.0 GiB of texture data from 3,063 textures (2048 -> 1024: 2,294), counting each package once. Run [`prune`](prune.md#succubus-copies-in-several-paks) first; on the original paks the dry run counts every copy of a package and shows a larger number.
 - The game has no texture quality bias of its own (all texture groups use `LODBias=0`), so the removed level is missing at every texture setting.
+
+## Lies of P
+
+The paks have the same layout as Atomic Heart's, but they are compressed with zlib, their index is encrypted with AES, and the packages are cooked with unversioned properties. The textures are handled the same way (see [Atomic Heart](#atomic-heart)); the steps need the AES-256 key of the index (see [commands.md](commands.md#before-you-start)). `--drop 1` has been verified in game, after `prune`.
+
+```bat
+python -m tool mipdrop "<GameDir>" --drop 1 --in-place --dry-run --game lop
+python -m tool mipdrop "<GameDir>" --drop 1 --in-place --backup "<BackupDir>\mipdrop" --game lop
+```
+
+- `--drop 1` removes 34.6 GiB of texture data before compression from 16,962 textures (2048 -> 1024: 7,201, 4096 -> 2048: 842). 940 packages used by the UI are left as they are. Run [`prune`](prune.md#lies-of-p-copies-in-several-paks) first. After `prune`, the paks went from 49.6 GiB to 24.2 GiB.
+- The rewritten paks are compressed with zlib like the originals, and the entries that were stored without compression are compressed too, so a separate `repack` is not needed. Changed entries are written without encryption; the index is encrypted again with the same key.
+- The texture quality settings use a mip bias of 1 at Medium and 0 at High and Epic, so after `--drop 1` Medium looks as before and High and Epic lose one level of detail.
 
 ## Notes
 

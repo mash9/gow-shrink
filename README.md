@@ -11,6 +11,7 @@ Game Optimization Wrench reduces the install size of PC games. It lowers texture
 | [Atomic Heart](guide/games.md#atomic-heart) | `AtomicHeart.exe` | about 158 GB | about 55 GB |
 | [God of War (2018)](guide/games.md#god-of-war-2018) | `GoW.exe` | about 65 GB | about 25 GB |
 | [God of War Ragnarök](guide/games.md#god-of-war-ragnarök) | `GoWR.exe` | about 176 GB | about 70 GB |
+| [Lies of P](guide/games.md#lies-of-p) | `LOP.exe` | about 61 GB | about 28 GB |
 | [Resident Evil 7 biohazard](guide/games.md#resident-evil-7-biohazard) | `re7.exe` | about 65 GB | about 16 GB |
 | [Resident Evil Village](guide/games.md#resident-evil-village) | `re8.exe` | about 38 GB | about 15 GB |
 | [SILENT HILL f](guide/games.md#silent-hill-f) | `SHf.exe` | about 50 GB | about 27 GB |
@@ -63,11 +64,13 @@ Every step can also be run from Command Prompt with Python 3.11+, and the comman
 | [`lang`](guide/lang.md) | Removes voice languages you do not keep | All but SILENT HILL f |
 | [`lightmap`](guide/lightmap.md) | Removes the top mip levels of baked lightmaps and shadowmaps | Atomic Heart, SUCCUBUS |
 | [`shvol`](guide/shvol.md) | Halves the resolution of the SH lighting volumes | God of War (2018) |
-| [`prune`](guide/prune.md) | Removes pak entries replaced by later patches or copied in DLC paks, or copies of packages stored in several paks | Resident Evil 7, Resident Evil Village, SUCCUBUS |
-| [`repack`](guide/repack.md) | Compresses uncompressed `.pak` entries | Atomic Heart, Stellar Blade, SUCCUBUS |
+| [`prune`](guide/prune.md) | Removes pak entries replaced by later patches or copied in DLC paks, or copies of packages stored in several paks | Lies of P, Resident Evil 7, Resident Evil Village, SUCCUBUS |
+| [`repack`](guide/repack.md) | Compresses uncompressed `.pak` entries | Atomic Heart, Lies of P, Stellar Blade, SUCCUBUS |
 | `restore` | Puts the originals back from a backup folder | All |
 
-Extra Python packages for the command line: numpy (God of War 2018, SILENT HILL f), lz4 (God of War Ragnarök), pyooz (SILENT HILL f, Stellar Blade). The desktop app includes them all.
+Extra Python packages for the command line: numpy (God of War 2018, SILENT HILL f), lz4 (God of War Ragnarök), pyooz (SILENT HILL f, Stellar Blade), pycryptodome (Lies of P). The desktop app includes them all.
+
+Lies of P encrypts the index of its `.pak` files. The tool needs the AES-256 key of that index and does not ship it; enter it with **Enter key** next to **Change folder** in the desktop app, or pass it with `--key` on the command line (see [guide/commands.md](guide/commands.md#before-you-start)).
 
 ## License
 

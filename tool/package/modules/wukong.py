@@ -32,7 +32,7 @@ def open_pak(path: str) -> uepak.Pak:
     except uepak.PakError as e:
         if 'none of the given keys' not in str(e):
             raise
-        raise uepak.PakError(f'{os.path.basename(path)}: {e}; set "aes_key" for bmw in keys.json') from None
+        raise uepak.PakError(f'{os.path.basename(path)}: {e}') from None
 
 
 def find_paks(paths) -> list[str]:

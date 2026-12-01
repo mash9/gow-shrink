@@ -15,6 +15,17 @@ Back to the [README](../README.md).
 
 All four steps were applied to one install and the game was played without problems; the 19 paks went from 151.7 GiB to 45.4 GiB (Textures 151.7 → 131.1 GiB, then Voice languages and Compress .pak files → 57.7 GiB, then Lightmaps → 45.4 GiB) and the whole game folder to about 55 GB. Lightmaps ran last here, on the compressed paks. The Voice languages and Compress .pak files values are estimates; after the texture and voice steps, compression saves less on its own. Textures used by the UI are left as they are. The voice step keeps English. Run the steps in the order shown (see [repack.md](repack.md#order-with-the-other-steps)).
 
+## Lies of P
+
+| Step | Saved | Status |
+|---|---|---|
+| Duplicate data | 7.6 GiB (paks 57.1 → 49.6 GiB) | Verified in game |
+| Textures | 25.4 GiB (paks 49.6 → 24.2 GiB) | Verified in game |
+
+The 22 `.pak` files (57.1 GiB) are compressed with zlib, and their index is encrypted with AES: the steps need the AES-256 key of the index (see [commands.md](commands.md#before-you-start)). 6,396 packages are stored as byte-identical copies in the chunk 2 paks as well as in the chunk 0 or 1 paks; the first step keeps the copy with the lowest chunk number (see [prune.md](prune.md#lies-of-p-copies-in-several-paks)); it also drops about 2.5 GiB of space in those paks that no entry uses. The texture step removes 34.6 GiB of texture data before compression and also compresses the entries that were stored without compression. The Medium texture setting looks as before; High and Epic lose one level of detail. The game has no voice languages to remove, and its lightmaps are virtual textures that `lightmap` does not handle. Run the steps in the order shown.
+
+Both steps were applied to one install in this order and the game runs normally, checked with a save that has every Stargazer unlocked, at St. Frangelico Cathedral and the Grand Exhibition among other places: the 22 paks went from 57.1 GiB to 24.2 GiB and the whole game folder from about 61 GB to 28.3 GB.
+
 ## God of War (2018)
 
 | Step | Saved | Status |

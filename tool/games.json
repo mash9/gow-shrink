@@ -90,7 +90,7 @@
         {
           "id": "mipdrop",
           "title": "Textures",
-          "text": "Removes the top two mip levels of every streamed and virtual texture (textures used by the UI are left as they are). The in-game texture quality settings are left as they are. Virtual textures, almost all of the game's textures, look as before at a distance and lose up to two levels of detail up close; the few other streamed textures show up to two levels less at every setting. Reading these .pak files needs a key in keys.json, and the game refuses .pak files whose .sig signature no longer matches.",
+          "text": "Removes the top two mip levels of every streamed and virtual texture (textures used by the UI are left as they are). The in-game texture quality settings are left as they are. Virtual textures, almost all of the game's textures, look as before at a distance and lose up to two levels of detail up close; the few other streamed textures show up to two levels less at every setting. Reading these .pak files needs the AES-256 key of their index, and the game refuses .pak files whose .sig signature no longer matches.",
           "saved": "67.8 GiB",
           "args": [
             "mipdrop",
@@ -247,6 +247,54 @@
       ]
     }
   },
+  "lop": {
+    "title": "Lies of P",
+    "exe": "LOP.exe",
+    "dirs": {
+      "wad": "LiesofP/Content/Paks",
+      "exec": "LiesofP/Content/Paks"
+    },
+    "keys": [
+      {
+        "name": "aes_key",
+        "title": "AES-256 key of the .pak index",
+        "bytes": 32
+      }
+    ],
+    "app": {
+      "name": "Lies of P",
+      "requires": [
+        "Crypto=pycryptodome"
+      ],
+      "install_dirs": [],
+      "steps": [
+        {
+          "id": "prune",
+          "title": "Duplicate data",
+          "text": "Some packages are stored as byte-identical copies in several .pak files. Keeps one copy of each, in the .pak file with the lowest chunk number, and removes the others. Reading these .pak files needs the AES-256 key of their index.",
+          "saved": "7.6 GiB",
+          "args": [
+            "prune",
+            "{game_dir}"
+          ]
+        },
+        {
+          "id": "mipdrop",
+          "title": "Textures",
+          "text": "Removes the top mip level of every streamed texture (textures used by the UI are left as they are) and rewrites the .pak files, compressing the entries that were stored without compression. The Medium texture setting looks as before; High and Epic lose one level of detail.",
+          "saved": "25.4 GiB",
+          "args": [
+            "mipdrop",
+            "{game_dir}",
+            "--drop",
+            "1",
+            "--in-place"
+          ],
+          "repeat_warning": "Without a backup, running it again removes one more mip level."
+        }
+      ]
+    }
+  },
   "pragmata": {
     "title": "PRAGMATA",
     "exe": "PRAGMATA.exe",
@@ -269,7 +317,7 @@
         {
           "id": "mipdrop",
           "title": "Textures",
-          "text": "Shrinks every streamed texture to the resolution of its base copy (two mip levels down) and rewrites the .pak files. Reading these .pak files needs a key in keys.json, and the game refuses .pak files whose signature no longer matches.",
+          "text": "Shrinks every streamed texture to the resolution of its base copy (two mip levels down) and rewrites the .pak files. Reading these .pak files needs the RSA public key of their table, and the game refuses .pak files whose signature no longer matches.",
           "saved": "9.4 GiB",
           "args": [
             "mipdrop",
@@ -282,7 +330,7 @@
         {
           "id": "lang",
           "title": "Voice languages",
-          "text": "Keeps the English voice-over and the languages you tick and empties the other languages' voice packs and banks inside the .pak files. Reading these .pak files needs a key in keys.json, and the game refuses .pak files whose signature no longer matches.",
+          "text": "Keeps the English voice-over and the languages you tick and empties the other languages' voice packs and banks inside the .pak files. Reading these .pak files needs the RSA public key of their table, and the game refuses .pak files whose signature no longer matches.",
           "saved": "3.7 GiB",
           "args": [
             "lang",
@@ -472,7 +520,7 @@
         {
           "id": "mipdrop",
           "title": "Textures",
-          "text": "Shrinks every streamed texture to the resolution of its base copy (two mip levels down) and rewrites the .pak files. Reading these .pak files needs a key in keys.json, and the game refuses .pak files whose signature no longer matches.",
+          "text": "Shrinks every streamed texture to the resolution of its base copy (two mip levels down) and rewrites the .pak files. Reading these .pak files needs the RSA public key of their table, and the game refuses .pak files whose signature no longer matches.",
           "saved": "45.7 GiB",
           "args": [
             "mipdrop",
@@ -485,7 +533,7 @@
         {
           "id": "lang",
           "title": "Voice languages",
-          "text": "Keeps the English voice-over and empties the other languages' voice packs and banks inside the .pak files. Reading these .pak files needs a key in keys.json, and the game refuses .pak files whose signature no longer matches.",
+          "text": "Keeps the English voice-over and empties the other languages' voice packs and banks inside the .pak files. Reading these .pak files needs the RSA public key of their table, and the game refuses .pak files whose signature no longer matches.",
           "saved": "4.9 GiB",
           "args": [
             "lang",
@@ -497,7 +545,7 @@
         {
           "id": "prune",
           "title": "Replaced patch data",
-          "text": "Removes the entries of re_chunk_000.pak and its patch paks that a later patch pak replaces. Reading these .pak files needs a key in keys.json, and the game refuses .pak files whose signature no longer matches.",
+          "text": "Removes the entries of re_chunk_000.pak and its patch paks that a later patch pak replaces. Reading these .pak files needs the RSA public key of their table, and the game refuses .pak files whose signature no longer matches.",
           "saved": "1.3 GiB",
           "args": [
             "prune",

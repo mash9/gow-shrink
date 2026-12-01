@@ -1,6 +1,6 @@
 # repack: compress uncompressed .pak files
 
-`repack` compresses the uncompressed entries of Unreal Engine 4 `.pak` files. It works on Atomic Heart, Stellar Blade and SUCCUBUS.
+`repack` compresses the uncompressed entries of Unreal Engine 4 `.pak` files. It works on Atomic Heart, Lies of P, Stellar Blade and SUCCUBUS. On Lies of P, `mipdrop` already compresses these entries when it rewrites the paks, so `repack` is only needed if you skip `mipdrop`.
 
 Back to the [README](../README.md).
 

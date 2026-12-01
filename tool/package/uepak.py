@@ -53,13 +53,30 @@ def encrypt(key: bytes, data: bytes) -> bytes:
     return _cipher(key).encrypt(data)
 
 
+KEY_SIZE = 32
+KEYS: tuple[bytes, ...] = ()
+
+
+def parse_key(text: str) -> bytes:
+    raw = bytes.fromhex(''.join(text.split()).removeprefix('0x').removeprefix('0X'))
+    if len(raw) != KEY_SIZE:
+        raise PakError(f'an AES key must be {KEY_SIZE} bytes of hex, got {len(raw)} bytes')
+    return raw
+
+
+def set_keys(keys) -> None:
+    global KEYS
+    KEYS = tuple(dict.fromkeys(keys))
+
+
 def _index_key(raw: bytes, want: bytes, keys: Iterable[bytes]) -> bytes:
     if len(raw) % AES_BLOCK:
         raise PakError('the encrypted pak index is not a whole number of AES blocks')
     for k in keys:
         if hashlib.sha1(decrypt(k, raw)).digest() == want:
             return k
-    raise PakError('the pak index is encrypted and none of the given keys opens it')
+    raise PakError('the pak index is encrypted and none of the given keys opens it; '
+                   'pass the AES-256 key of the .pak index with --key')
 
 
 @dataclass(frozen=True)
@@ -246,7 +263,7 @@ class Pak:
             prim = f.read(isize)
             key = None
             if enc:
-                key = _index_key(prim, ihash, keys)
+                key = _index_key(prim, ihash, tuple(keys) or KEYS)
                 prim = decrypt(key, prim)
             if hashlib.sha1(prim).digest() != ihash:
                 raise PakError('index hash mismatch')

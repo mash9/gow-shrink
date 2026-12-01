@@ -1,6 +1,6 @@
 # prune: remove replaced patch data
 
-`prune` removes the entries that a later patch pak replaces from `re_chunk_000.pak` and its `re_chunk_000.pak.patch_*.pak` updates. With `--dlc`, it also removes the entries of the DLC paks that are byte-identical copies of entries in the main paks. It works on Resident Evil 7 biohazard and Resident Evil Village. On SUCCUBUS it removes the copies of packages that several `.pak` files hold ([below](#succubus-copies-in-several-paks)).
+`prune` removes the entries that a later patch pak replaces from `re_chunk_000.pak` and its `re_chunk_000.pak.patch_*.pak` updates. With `--dlc`, it also removes the entries of the DLC paks that are byte-identical copies of entries in the main paks. It works on Resident Evil 7 biohazard and Resident Evil Village. On SUCCUBUS and Lies of P it removes the copies of packages that several `.pak` files hold ([SUCCUBUS](#succubus-copies-in-several-paks), [Lies of P](#lies-of-p-copies-in-several-paks)).
 
 Back to the [README](../README.md).
 
@@ -96,12 +96,33 @@ python -m tool prune "<GameDir>" --dry-run --game succubus
 python -m tool prune "<GameDir>" --backup "<BackupDir>\prune" --game succubus
 ```
 
+- The remaining entries are copied as they are; entries stored without compression stay uncompressed.
 - The `.uasset`, `.uexp` and `.ubulk` of a package are kept or removed together, so each package stays whole in one pak and `mipdrop` and `lightmap` can still read it.
 - A package is removed only when every copy has the same files, and each file has the same size, compression and SHA-1 in its pak entry header. Copies that differ in any of these are kept.
 - The copy in the pak with the lowest chunk number is kept. The base game chunks (0, 10, 21-24) come before the DLC chunks (1001 and up), so the base game's assets stay in the base game paks. Assets that only DLC paks share are kept in the lowest-numbered DLC pak, so removing that DLC pak later would also take them away from the other DLC.
 - Only the entries are removed from each pak's index; the rest is copied as it is. Each new pak is checked before it replaces the original. Running `prune` again changes nothing.
 - Run it first: the later steps then work on each package once.
 
+
+## Lies of P: copies in several paks
+
+The chunk 2 paks of Lies of P hold copies of 6,396 packages that the chunk 0 and 1 paks also hold, all byte-identical. `prune` keeps the copy in the pak with the lowest chunk number, so the copies are removed from the chunk 2 paks (5.05 GiB of entries in the dry run):
+
+| Pak | Size |
+|---|---|
+| `pakchunk2-WindowsNoEditor.pak` | 2.75 GiB -> 2.11 GiB |
+| `pakchunk2_s1-WindowsNoEditor.pak` | 2.77 GiB -> 1.91 GiB |
+| `pakchunk2_s2-WindowsNoEditor.pak` | 3.10 GiB -> 1.30 GiB |
+| `pakchunk2_s3`, `_s4`, `_s5` | 0.3 to 0.9 GiB less each |
+| `pakchunk2_s6`, `_s9` | less than 0.1 GiB each |
+| **Total** | **5.05 GiB** |
+
+```bat
+python -m tool prune "<GameDir>" --dry-run --game lop
+python -m tool prune "<GameDir>" --backup "<BackupDir>\prune" --game lop
+```
+
+The `.pak` index is encrypted; `prune` needs the AES-256 key of the index (see [commands.md](commands.md#before-you-start)) and writes the new index with the same key. The original chunk 2 paks also hold about 2.5 GiB of space that no entry uses, which the rewrite drops, so the paks went from 57.1 GiB to 49.6 GiB (7.6 GiB). Verified in game as the first step, followed by `mipdrop --drop 1`.
 ## Order with the other steps
 
 `mipdrop`, `lang` and `prune` all rewrite the same paks. Use a separate backup folder for each step, run `prune` last, and restore in reverse order (`prune`, then `lang`, then `mipdrop`). Running `mipdrop` or `lang` again with their own backup rebuilds the paks from the originals and brings the replaced entries back; run `prune` again afterwards.

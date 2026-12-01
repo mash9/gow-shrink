@@ -167,6 +167,31 @@ def parse_hex_key(text: str, size: int) -> str | None:
     return t
 
 
+def key_opens(root: str, spec: KeySpec, value: str) -> bool | None:
+    if spec.name != 'aes_key':
+        return None
+    try:
+        from tool.package import uepak
+    except ImportError:
+        return None
+    paks = []
+    for d, _, files in os.walk(root):
+        paks += [os.path.join(d, f) for f in files if f.lower().endswith('.pak')]
+    key = bytes.fromhex(value)
+    for p in sorted(paks, key=os.path.getsize):
+        try:
+            pak = uepak.Pak.open(p, [key])
+        except uepak.PakError as e:
+            if 'none of the given keys' in str(e):
+                return False
+            continue
+        except (OSError, ValueError, ImportError):
+            continue
+        if pak.index_encrypted:
+            return True
+    return None
+
+
 def load_settings() -> dict:
     try:
         with open(SETTINGS_FILE, encoding='utf-8') as f:
@@ -247,12 +272,82 @@ def find_game_root(path: str, exe: str) -> str | None:
     return None
 
 
+try:
+    from PIL import Image, ImageDraw, ImageTk
+except ImportError:
+    Image = ImageDraw = ImageTk = None
+
+SUPERSAMPLE = 4
+
+
+@dataclass(frozen=True)
+class Shape:
+    kind: str
+    x1: float
+    y1: float
+    x2: float
+    y2: float
+    fill: str | None = None
+    outline: str | None = None
+    width: float = 0
+    radius: float = 0
+
+
+def rrect(x1, y1, x2, y2, r, fill=None, outline=None, width=1.0) -> Shape:
+    return Shape('rect', x1, y1, x2, y2, fill, outline, width if outline else 0, r)
+
+
+def oval(x1, y1, x2, y2, fill=None, outline=None, width=1.0) -> Shape:
+    return Shape('oval', x1, y1, x2, y2, fill, outline, width if outline else 0)
+
+
 def round_rect(c: tk.Canvas, x1, y1, x2, y2, r, **kw):
     r = max(0, min(r, (x2 - x1) / 2, (y2 - y1) / 2))
     pts = [x1 + r, y1, x1 + r, y1, x2 - r, y1, x2 - r, y1, x2, y1, x2, y1 + r, x2, y1 + r, x2, y2 - r,
            x2, y2 - r, x2, y2, x2 - r, y2, x2 - r, y2, x1 + r, y2, x1 + r, y2, x1, y2, x1, y2 - r,
            x1, y2 - r, x1, y1 + r, x1, y1 + r, x1, y1]
     return c.create_polygon(pts, smooth=True, **kw)
+
+
+def _rgba(color: str) -> tuple[int, int, int, int]:
+    return int(color[1:3], 16), int(color[3:5], 16), int(color[5:7], 16), 255
+
+
+def _shape_image(w: int, h: int, shapes: tuple[Shape, ...]):
+    k = SUPERSAMPLE
+    big = Image.new('RGBA', (w * k, h * k), (0, 0, 0, 0))
+    d = ImageDraw.Draw(big)
+    for s in shapes:
+        box = [round(s.x1 * k), round(s.y1 * k), round(s.x2 * k) - 1, round(s.y2 * k) - 1]
+        if box[2] <= box[0] or box[3] <= box[1]:
+            continue
+        kw = {'fill': _rgba(s.fill) if s.fill else None,
+              'outline': _rgba(s.outline) if s.outline else None,
+              'width': max(1, round(s.width * k)) if s.outline else 0}
+        if s.kind == 'oval':
+            d.ellipse(box, **kw)
+        else:
+            r = max(0, min(s.radius * k, (box[2] - box[0]) / 2, (box[3] - box[1]) / 2))
+            d.rounded_rectangle(box, radius=r, **kw)
+    return ImageTk.PhotoImage(big.resize((w, h), Image.BOX))
+
+
+def draw_shapes(c: tk.Canvas, w: int, h: int, shapes, tag: str = 'shape') -> None:
+    c.delete(tag)
+    shapes = tuple(shapes)
+    if w <= 0 or h <= 0 or not shapes:
+        return
+    if Image is None:
+        for s in shapes:
+            kw = {'fill': s.fill or '', 'outline': s.outline or s.fill or '', 'width': s.width or 1, 'tags': tag}
+            if s.kind == 'oval':
+                c.create_oval(s.x1, s.y1, s.x2 - 1, s.y2 - 1, **kw)
+            else:
+                round_rect(c, s.x1, s.y1, s.x2 - 1, s.y2 - 1, s.radius, **kw)
+    else:
+        c._shape_image = _shape_image(w, h, shapes)
+        c.create_image(0, 0, image=c._shape_image, anchor='nw', tags=tag)
+    c.tag_lower(tag)
 
 
 class Button(tk.Canvas):
@@ -299,7 +394,7 @@ class Button(tk.Canvas):
             fill = C[hover] if (self.hover or self.pressed) else (C[base] if base else None)
             color = fg if fg.startswith('#') else C[fg]
         if fill:
-            round_rect(self, 0, 0, w - 1, h - 1, px(9), fill=fill, outline=fill)
+            draw_shapes(self, w, h, [rrect(0, 0, w, h, px(9), fill=fill)])
         self.create_text(w / 2, h / 2, text=self.text, fill=color, font=self.font)
         self.configure(cursor='hand2' if self.enabled else 'arrow')
 
@@ -332,9 +427,7 @@ class Card(tk.Canvas):
 
     def _draw(self) -> None:
         w, h = self.winfo_width(), self.winfo_height()
-        self.delete('bg')
-        round_rect(self, 1, 1, w - 2, h - 2, self.radius, fill=self.fill, outline=self.outline, tags='bg')
-        self.tag_lower('bg')
+        draw_shapes(self, w, h, [rrect(1, 1, w - 1, h - 1, self.radius, self.fill, self.outline, SCALE)], 'bg')
         self.itemconfigure(self.win, width=max(1, w - 2 * self.pad))
 
 
@@ -357,10 +450,10 @@ class Switch(tk.Canvas):
         w, h = px(40), px(22)
         on = self.var.get()
         track = C['accent'] if on else C['line_hover']
-        round_rect(self, 0, 0, w - 1, h - 1, h / 2, fill=track, outline=track)
         r = h / 2 - px(3)
         cx = w - h / 2 if on else h / 2
-        self.create_oval(cx - r, h / 2 - r, cx + r, h / 2 + r, fill='#ffffff', outline='#ffffff')
+        draw_shapes(self, w, h, [rrect(0, 0, w, h, h / 2, fill=track),
+                                 oval(cx - r, h / 2 - r, cx + r, h / 2 + r, fill='#ffffff')])
 
 
 class Pill(tk.Canvas):
@@ -382,7 +475,7 @@ class Pill(tk.Canvas):
         fg, bg = (C[k] for k in self.STYLES[style])
         w, h = self.font.measure(text) + px(22), px(24)
         self.configure(width=w)
-        round_rect(self, 0, 0, w - 1, h - 1, h / 2, fill=bg, outline=bg)
+        draw_shapes(self, w, h, [rrect(0, 0, w, h, h / 2, fill=bg)])
         self.create_text(w / 2, h / 2, text=text, fill=fg, font=self.font)
 
 
@@ -399,9 +492,10 @@ class Bar(tk.Canvas):
     def _draw(self) -> None:
         self.delete('all')
         w, h = self.winfo_width(), self.winfo_height()
-        round_rect(self, 0, 0, w - 1, h - 1, h / 2, fill=C['line'], outline=C['line'])
+        shapes = [rrect(0, 0, w, h, h / 2, fill=C['line'])]
         if self.frac > 0:
-            round_rect(self, 0, 0, max(h, (w - 1) * self.frac), h - 1, h / 2, fill=C['accent'], outline=C['accent'])
+            shapes.append(rrect(0, 0, max(h, w * self.frac), h, h / 2, fill=C['accent']))
+        draw_shapes(self, w, h, shapes)
 
 
 class ScrollList(tk.Frame):
@@ -452,9 +546,8 @@ class NavItem(tk.Frame):
     def update_state(self, selected: bool, sub: str, dot: str) -> None:
         self.selected = selected
         self.sub.configure(text=sub)
-        self.dot.delete('all')
         s = px(8)
-        self.dot.create_oval(0, 0, s - 1, s - 1, fill=C[dot], outline=C[dot])
+        draw_shapes(self.dot, s, s, [oval(0, 0, s, s, fill=C[dot])])
         self._paint()
 
     def _paint(self) -> None:
@@ -510,6 +603,7 @@ class App:
         self.on_done = None
         self.out_queue: queue.Queue = queue.Queue()
         self.rows: dict[str, dict] = {}
+        self.key_checks: dict[tuple[str, str, str], bool | None] = {}
         self.nav: dict[str, NavItem] = {}
         self.console_open = True
 
@@ -579,6 +673,8 @@ class App:
         self.folder_path.grid(row=1, column=1, sticky='ew')
         self.folder_button = Button(b, 'Change folder', self._choose_dir, 'secondary', self.f['small'], height=30)
         self.folder_button.grid(row=0, column=2, rowspan=2, padx=(px(12), 0))
+        self.key_button = Button(b, 'Enter key', self._key_dialog, 'primary', self.f['small'], height=30)
+        self.key_button.grid(row=0, column=3, rowspan=2, padx=(px(8), 0))
 
         sec = tk.Frame(main, bg=C['bg'])
         sec.grid(row=2, column=0, sticky='ew', pady=(px(24), px(10)))
@@ -649,6 +745,8 @@ class App:
                 sub, dot = 'Folder not set', 'faint'
             elif not self._ready(g):
                 sub, dot = f'{g.exe} not found', 'err'
+            elif not self._key_ok(g):
+                sub, dot = 'Key needed', 'warn'
             else:
                 sub, dot = (f'{done} of {len(g.steps)} steps done' if done else f'{len(g.steps)} steps'), 'ok'
             self.nav[g.key].update_state(g.key == self.game.get(), sub, dot)
@@ -659,14 +757,24 @@ class App:
         self.exe_label.configure(text=g.exe)
         d = self.dirs.get(g.key, '')
         self.folder_dot.delete('all')
-        if self._ready(g):
+        key_ok = self._key_ok(g)
+        if g.keys:
+            self.key_button.kind = 'secondary' if key_ok and self._ready(g) else 'primary'
+            self.key_button.set_text('Key ✓' if key_ok and self._ready(g) else 'Enter key')
+            self.key_button._draw()
+            self.key_button.grid()
+        else:
+            self.key_button.grid_remove()
+        if self._ready(g) and not key_ok:
+            state, color = 'Game folder found · enter the key to enable the steps', 'warn'
+        elif self._ready(g):
             state, color = 'Game folder found', 'ok'
         elif d:
             state, color = f'{g.exe} was not found in this folder', 'err'
         else:
             state, color = 'Choose the game folder', 'warn'
         s = px(10)
-        self.folder_dot.create_oval(0, 0, s - 1, s - 1, fill=C[color], outline=C[color])
+        draw_shapes(self.folder_dot, s, s, [oval(0, 0, s, s, fill=C[color])])
         self.folder_state.configure(text=state, fg=C[color] if color != 'ok' else C['text'])
         self.folder_path.configure(text=d or f'Select the folder that contains {g.exe}.')
 
@@ -732,6 +840,104 @@ class App:
             self._paint_row(g.key, st.id)
             r += 4 + extra
 
+    def _saved_key(self, g: Game, spec: KeySpec) -> str | None:
+        try:
+            have = load_keys().get(g.key)
+        except (OSError, ValueError):
+            return None
+        return parse_hex_key(str(have.get(spec.name, '')), spec.size) if isinstance(have, dict) else None
+
+    def _key_check(self, g: Game, spec: KeySpec, value: str) -> bool | None:
+        root = find_game_root(self.dirs.get(g.key, ''), g.exe) or ''
+        k = (g.key, root, value)
+        if k not in self.key_checks:
+            self.key_checks[k] = key_opens(root, spec, value) if root else False
+        return self.key_checks[k]
+
+    def _key_ok(self, g: Game) -> bool:
+        if not self._ready(g):
+            return not g.keys
+        for spec in g.keys:
+            value = self._saved_key(g, spec)
+            if value is None or self._key_check(g, spec, value) is False:
+                return False
+        return True
+
+    def _key_result(self, g: Game, spec: KeySpec, text: str) -> tuple[str, str]:
+        value = parse_hex_key(text, spec.size)
+        if value is None:
+            got = len(''.join(text.split()))
+            return f'Enter exactly {spec.size * 2} hex digits (got {got} characters).', 'err'
+        if not self._ready(g):
+            return 'Choose the game folder first; the key is checked against its .pak files.', 'warn'
+        if self._key_check(g, spec, value) is False:
+            return "This key does not open the game's .pak files.", 'err'
+        try:
+            save_key(g.key, spec.name, value)
+        except (OSError, ValueError) as e:
+            return f'The key could not be saved: {e}', 'err'
+        return "Recognized: the key opens the game's .pak files.", 'ok'
+
+    def _key_dialog(self) -> None:
+        g = self.games[self.game.get()]
+        if self.proc is not None or not g.keys:
+            return
+        win = tk.Toplevel(self.root, bg=C['card'])
+        win.title(f'{g.name} · Key')
+        win.transient(self.root)
+        win.resizable(False, False)
+        body = tk.Frame(win, bg=C['card'])
+        body.pack(fill='both', expand=True, padx=px(20), pady=px(18))
+        self._label(body, f'{g.name} key', 'step').pack(anchor='w')
+        self._label(body, 'The key is not included with this tool. The steps stay disabled until it opens '
+                          "the game's .pak files.", 'small', 'muted', justify='left',
+                    wraplength=px(520)).pack(anchor='w', pady=(px(6), px(4)))
+        checks = []
+        for spec in g.keys:
+            self._label(body, f'{spec.title} ({spec.size * 2} hex digits)', 'bold').pack(anchor='w', pady=(px(10), px(4)))
+            line = tk.Frame(body, bg=C['card'])
+            line.pack(fill='x')
+            line.columnconfigure(0, weight=1)
+            entry = tk.Entry(line, width=66, font=self.f['mono'], bg=C['console'], fg=C['text'],
+                             insertbackground=C['text'], relief='flat', highlightthickness=1,
+                             highlightbackground=C['line'], highlightcolor=C['accent'])
+            entry.grid(row=0, column=0, sticky='ew', ipady=px(5))
+            saved = self._saved_key(g, spec)
+            if saved:
+                entry.insert(0, saved)
+            note = self._label(body, '', 'small', 'muted', anchor='w', justify='left', wraplength=px(520))
+            note.pack(anchor='w', pady=(px(6), 0))
+            if not self._ready(g):
+                note.configure(text='Choose the game folder first; the key is checked against its .pak files.',
+                               fg=C['warn'])
+            elif saved and self._key_check(g, spec, saved) is not False:
+                note.configure(text="Recognized: the key opens the game's .pak files.", fg=C['ok'])
+            elif saved:
+                note.configure(text="This key does not open the game's .pak files.", fg=C['err'])
+
+            def check(spec=spec, entry=entry, note=note) -> None:
+                note.configure(text='Checking the key…', fg=C['muted'])
+                win.update_idletasks()
+                text, fg = self._key_result(g, spec, entry.get())
+                note.configure(text=text, fg=C[fg])
+                self._refresh()
+
+            Button(line, 'Check key', check, 'primary', self.f['small'], height=30, min_width=104).grid(
+                row=0, column=1, padx=(px(10), 0))
+            entry.bind('<Return>', lambda _, c=check: c())
+            checks.append(entry)
+        buttons = tk.Frame(body, bg=C['card'])
+        buttons.pack(anchor='e', pady=(px(16), 0))
+        Button(buttons, 'Close', win.destroy, 'ghost', self.f['small'], height=30).pack(side='right')
+        win.bind('<Escape>', lambda _: win.destroy())
+        win.update_idletasks()
+        x = self.root.winfo_rootx() + (self.root.winfo_width() - win.winfo_width()) // 2
+        y = self.root.winfo_rooty() + (self.root.winfo_height() - win.winfo_height()) // 3
+        win.geometry(f'+{max(x, 0)}+{max(y, 0)}')
+        if checks:
+            checks[0].focus_set()
+        win.grab_set()
+
     def _choice_boxes(self, parent, g: Game, st: Step, saved: tk.Label | None = None) -> tk.Frame:
         key = f'{g.key}/{st.id}'
         box = tk.Frame(parent, bg=parent['bg'])
@@ -765,11 +971,11 @@ class App:
         num, s = row['num'], px(30)
         num.delete('all')
         if state == 'done':
-            num.create_oval(1, 1, s - 1, s - 1, fill=C['ok_soft'], outline=C['ok_soft'])
+            draw_shapes(num, s, s, [oval(1, 1, s - 1, s - 1, fill=C['ok_soft'])])
             num.create_text(s / 2, s / 2, text='✓', fill=C['ok'], font=self.f['bold'])
         else:
             color = C['accent'] if state == 'running' else C['line_hover']
-            num.create_oval(1, 1, s - 1, s - 1, outline=color, width=px(1.5))
+            draw_shapes(num, s, s, [oval(1, 1, s - 1, s - 1, outline=color, width=1.5 * SCALE)])
             num.create_text(s / 2, s / 2, text=str(row['n']), fill=C['text'] if state == 'running' else C['muted'],
                             font=self.f['bold'])
         row['pill'].set(*{'idle': ('',), 'running': ('Running', 'running'), 'done': ('Done', 'done'),
@@ -785,7 +991,7 @@ class App:
     def _update_buttons(self) -> None:
         busy = self.proc is not None
         g = self.games[self.game.get()]
-        ok_game = self._ready(g) and not missing_modules(g.requires)
+        ok_game = self._ready(g) and not missing_modules(g.requires) and self._key_ok(g)
         restorable = self._restorable(g)
         for st in g.steps:
             row = self.rows.get(st.id)
@@ -797,9 +1003,11 @@ class App:
                 else:
                     row['restore'].pack_forget()
         self.restore_all_button.set_enabled(not busy and bool(restorable))
-        if '_install' in self.rows:
-            self.rows['_install']['button'].set_enabled(not busy)
+        for name, row in self.rows.items():
+            if name == '_install' or name.startswith('_key_'):
+                row['button'].set_enabled(not busy)
         self.folder_button.set_enabled(not busy)
+        self.key_button.set_enabled(not busy)
         self.backup_button.set_enabled(not busy and self.use_backup.get())
         if busy:
             self.stop_button.pack(side='right', padx=(0, px(6)))
@@ -849,71 +1057,9 @@ class App:
             self.backup_dir = os.path.normpath(d)
             self._update_backup()
 
-    def _ensure_keys(self, g: Game) -> bool:
-        try:
-            have = load_keys().get(g.key) or {}
-        except (OSError, ValueError) as e:
-            messagebox.showerror(f'{g.name} · Key', f'{KEYS_FILE} could not be read:\n{e}')
-            return False
-        for spec in g.keys:
-            if isinstance(have, dict) and parse_hex_key(str(have.get(spec.name, '')), spec.size):
-                continue
-            value = self._ask_key(g, spec)
-            if value is None:
-                return False
-            try:
-                save_key(g.key, spec.name, value)
-            except (OSError, ValueError) as e:
-                messagebox.showerror(f'{g.name} · Key', f'The key could not be saved to {KEYS_FILE}:\n{e}')
-                return False
-        return True
-
-    def _ask_key(self, g: Game, spec: KeySpec) -> str | None:
-        win = tk.Toplevel(self.root, bg=C['card'])
-        win.title(f'{g.name} · Key')
-        win.transient(self.root)
-        win.resizable(False, False)
-        result: list[str] = []
-        body = tk.Frame(win, bg=C['card'])
-        body.pack(fill='both', expand=True, padx=px(20), pady=px(18))
-        self._label(body, f'{g.name} needs a key', 'step').pack(anchor='w')
-        self._label(body, f'{spec.title}: {spec.size} bytes as {spec.size * 2} hex digits (spaces are allowed). '
-                          f'It is not included with this tool. It is saved to {KEYS_FILE}.',
-                    'small', 'muted', justify='left', wraplength=px(460)).pack(anchor='w', pady=(px(6), px(10)))
-        text = tk.Text(body, width=64, height=5 if spec.size > 32 else 2, wrap='char', font=self.f['mono'],
-                       bg=C['console'], fg=C['text'], insertbackground=C['text'], relief='flat',
-                       highlightthickness=1, highlightbackground=C['line'], highlightcolor=C['accent'])
-        text.pack(fill='x')
-        error = self._label(body, '', 'small', 'err')
-        error.pack(anchor='w', pady=(px(6), 0))
-        buttons = tk.Frame(body, bg=C['card'])
-        buttons.pack(anchor='e', pady=(px(12), 0))
-
-        def save() -> None:
-            value = parse_hex_key(text.get('1.0', 'end'), spec.size)
-            if value is None:
-                got = len(''.join(text.get('1.0', 'end').split()))
-                error.configure(text=f'Enter exactly {spec.size * 2} hex digits (got {got} characters).')
-                return
-            result.append(value)
-            win.destroy()
-
-        Button(buttons, 'Cancel', win.destroy, 'ghost', self.f['small'], height=30).pack(side='right')
-        Button(buttons, 'Save and continue', save, 'primary', self.f['small'], height=30).pack(
-            side='right', padx=(0, px(8)))
-        win.bind('<Escape>', lambda _: win.destroy())
-        win.update_idletasks()
-        x = self.root.winfo_rootx() + (self.root.winfo_width() - win.winfo_width()) // 2
-        y = self.root.winfo_rooty() + (self.root.winfo_height() - win.winfo_height()) // 3
-        win.geometry(f'+{max(x, 0)}+{max(y, 0)}')
-        text.focus_set()
-        win.grab_set()
-        self.root.wait_window(win)
-        return result[0] if result else None
-
     def _run_step(self, st: Step) -> None:
         g = self.games[self.game.get()]
-        if not self._ensure_keys(g):
+        if not self._key_ok(g):
             return
         chosen = self.choices.get(f'{g.key}/{st.id}', set())
         args = [a.replace('{game_dir}', self.dirs[g.key]) for a in st.expand(chosen)] + ['--game', g.key]

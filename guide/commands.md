@@ -9,7 +9,7 @@ Back to the [README](../README.md).
 - Run the commands from the repository folder in Command Prompt.
 - Replace `<GameDir>` with the folder that contains the game's `.exe`, and keep the quotes. Given the game folder, each command finds the subfolder it works on (for example `exec\wad\pc_le`, `exec` or `SHf\Content\Paks`) by itself; you can still pass that subfolder, or single files, directly. The per-game executable names and subfolders are listed in `tool/games.json`.
 - Without `--backup`, these commands replace game files directly, so run each one once and start the game after each step.
-- Black Myth: Wukong, PRAGMATA and Resident Evil Requiem need keys that are not part of this repository, in `keys.json` in the repository root (or next to `gow-shrink.exe`; the file is in `.gitignore`): `{"bmw": {"aes_key": "<64 hex digits>"}, "pragmata": {"pak_key": "<256 hex digits>"}, "re9": {"pak_key": "<256 hex digits>"}}`. The desktop app asks for a missing key the first time you run a step of these games and saves it there. These games check signatures on their `.pak` files and refuse the files the tool rewrites, so they are listed as unsupported in the README.
+- Lies of P, Black Myth: Wukong, PRAGMATA and Resident Evil Requiem need keys that are not part of this repository. On the command line, pass the key with `--key <hex digits>`; in the desktop app, press **Enter key** next to **Change folder**, paste the key and press **Check key**; the steps stay disabled until the key opens the game's `.pak` files. Lies of P and Black Myth: Wukong need the AES-256 key of their `.pak` index (for Lies of P, the same key that tools such as FModel use to open the game); PRAGMATA and Resident Evil Requiem need the RSA public key of their `.pak` table. Black Myth: Wukong, PRAGMATA and Resident Evil Requiem check signatures on their `.pak` files and refuse the files the tool rewrites, so they are listed as unsupported in the README.
 - To keep the originals so a step can be undone with `restore`, add `--backup "<BackupDir>"` and use a separate folder for each step. Options and details are in the guide of each command: [mipdrop](mipdrop.md), [shvol](shvol.md), [lang](lang.md), [prune](prune.md), [lightmap](lightmap.md), [repack](repack.md).
 
 ## Atomic Heart
@@ -37,6 +37,16 @@ python -m tool lang "<GameDir>" --keep english --game gow
 python -m pip install lz4
 python -m tool mipdrop "<GameDir>" --drop 2 --in-place --game gowr
 python -m tool lang "<GameDir>" --keep english --game gowr
+```
+
+## Lies of P
+
+Verified in game with both steps.
+
+```bat
+python -m pip install pycryptodome
+python -m tool prune "<GameDir>" --backup "<BackupDir>\prune" --game lop --key <AESKey>
+python -m tool mipdrop "<GameDir>" --drop 1 --in-place --backup "<BackupDir>\mipdrop" --game lop --key <AESKey>
 ```
 
 ## Resident Evil 7 biohazard

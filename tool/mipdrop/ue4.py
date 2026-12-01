@@ -6,7 +6,6 @@ from dataclasses import dataclass, field
 
 TAG = 0x9E2A83C1
 FILTER_EDITOR_ONLY = 0x80000000
-UNVERSIONED_PROPERTIES = 0x2000
 EXPORT_SIZE = 104
 AT_END = 0x1
 COMPRESSED = 0x2
@@ -96,8 +95,6 @@ def read_summary(b: bytes) -> Summary:
     total = r.take('<i')
     r.fstring()
     flags = r.take('<I')
-    if flags & UNVERSIONED_PROPERTIES:
-        raise PackageError('unversioned properties are not supported')
     name_count, name_off = r.take('<ii')
     if not flags & FILTER_EDITOR_ONLY:
         r.fstring()
