@@ -60,7 +60,7 @@ With the switch off, the original files are replaced and cannot be restored exce
 Every step can also be run from Command Prompt with Python 3.11+, and the command line has more commands and options than the app (for example a different texture level, or keeping several voice languages in other games). The commands for each game, the extra packages they need, and how to keep a backup and restore it, are in [guide/commands.md](guide/commands.md).
 
 | Command | What it does | Games |
-|---|---|---|---|
+|---|---|---|
 | [`mipdrop`](guide/mipdrop.md) | Removes the top mip levels of streamed textures | All |
 | [`lang`](guide/lang.md) | Removes voice languages you do not keep | All but SILENT HILL f |
 | [`lightmap`](guide/lightmap.md) | Removes the top mip levels of baked lightmaps and shadowmaps | Atomic Heart, SUCCUBUS |
