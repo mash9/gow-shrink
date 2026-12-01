@@ -295,6 +295,93 @@
       ]
     }
   },
+  "nier": {
+    "title": "NieR:Automata",
+    "exe": "NieRAutomata.exe",
+    "dirs": {
+      "wad": "data",
+      "exec": "data"
+    },
+    "lang": {
+      "items": [
+        "sound/{lang}",
+        "sound/stream/{lang}"
+      ],
+      "allow_none": true,
+      "voices": {
+        "0": "Japanese",
+        "1": "English(US)"
+      }
+    },
+    "app": {
+      "name": "NieR:Automata",
+      "requires": [
+        "numpy"
+      ],
+      "install_dirs": [],
+      "steps": [
+        {
+          "id": "mipdrop",
+          "title": "Textures",
+          "text": "Removes the top mip level of the model and world textures in the .cpk archives (textures of the UI, fonts and map icons are left as they are, and none goes below 256 pixels) and rewrites the .cpk files.",
+          "saved": "7.5 GiB",
+          "args": [
+            "mipdrop",
+            "{game_dir}",
+            "--drop",
+            "1",
+            "--min-res",
+            "256",
+            "--in-place"
+          ],
+          "repeat_warning": "Without a backup, running it again removes one more mip level."
+        },
+        {
+          "id": "lang",
+          "title": "Voice languages",
+          "text": "Keeps the voice languages you tick and removes the voice banks and streamed voice files of the others from data\\sound. Set the game's voice language to one you keep. With nothing ticked, both voice languages are removed and the game has no voice-over.",
+          "saved": "0.7 GiB",
+          "args": [
+            "lang",
+            "{game_dir}",
+            "{choices}"
+          ],
+          "choices": {
+            "arg": "--keep",
+            "empty": "none",
+            "default": [
+              "english"
+            ],
+            "options": [
+              [
+                "english",
+                "English",
+                0.36
+              ],
+              [
+                "japanese",
+                "Japanese",
+                0.35
+              ]
+            ]
+          }
+        },
+        {
+          "id": "repack",
+          "title": "Compress .cpk files",
+          "text": "Compresses the uncompressed entries of the .cpk archives (mostly the .dtt files with the models and textures) with CRILAYLA, the compression the game already uses for its .dat files. Run it after Textures: Textures leaves compressed .dtt files as they are.",
+          "saved": "5.1 GiB",
+          "args": [
+            "repack",
+            "{game_dir}"
+          ],
+          "requires": [
+            "cricodecs"
+          ]
+        }
+      ]
+    }
+  },
   "pragmata": {
     "title": "PRAGMATA",
     "exe": "PRAGMATA.exe",

@@ -1,6 +1,6 @@
 # repack: compress uncompressed .pak files
 
-`repack` compresses the uncompressed entries of Unreal Engine 4 `.pak` files. It works on Atomic Heart, Lies of P, Stellar Blade and SUCCUBUS. On Lies of P, `mipdrop` already compresses these entries when it rewrites the paks, so `repack` is only needed if you skip `mipdrop`.
+`repack` compresses the uncompressed entries of Unreal Engine 4 `.pak` files (Atomic Heart, Lies of P, Stellar Blade and SUCCUBUS) and of the CRI `.cpk` archives of NieR:Automata. On Lies of P, `mipdrop` already compresses these entries when it rewrites the paks, so `repack` is only needed if you skip `mipdrop`.
 
 Back to the [README](../README.md).
 
@@ -74,6 +74,21 @@ python -m tool repack "<GameDir>" --backup "<BackupDir>\repack" --game sb
 - Each shader inside the archive is already compressed with LZ4 at its highest level, so recompressing the shaders one by one gains nothing. Neighbouring shaders share a lot of data, which zlib over 64 KiB blocks finds.
 - The other five `.pak` files are empty (339 bytes) and are skipped.
 - The game reads the shader archive in pieces. With a compressed entry each piece decompresses its 64 KiB blocks, so loading may take a little longer.
+
+## NieR:Automata
+
+The `.dtt` files in the `.cpk` archives, which hold the models and the texture data, are all stored uncompressed, while most `.dat` files are compressed with CRILAYLA. `repack --game nier` compresses every uncompressed entry of 4 KiB or more with CRILAYLA, the same format, so the game's CRI file loader reads it as it reads the `.dat` files. It needs the `cricodecs` package (`python -m pip install cricodecs`), which provides the compressor.
+
+```bat
+python -m tool repack "<GameDir>" --dry-run --game nier
+python -m tool repack "<GameDir>" --backup "<BackupDir>\repack" --game nier
+```
+
+- After `mipdrop --drop 1 --min-res 256`, the rewritten `.cpk` files went from 11.68 GiB to 6.62 GiB (5.06 GiB saved, 1,912 entries compressed). The `--dry-run` estimate comes from a sample and can be off by about 1 GiB.
+- Each entry is compressed in a worker process, decoded again and compared with the original, and checked to unpack in place (the game unpacks compressed files inside the buffer that holds them); entries that would not get smaller, or that fail that check, stay uncompressed. The checksum of every changed entry and of the `.cpk` table is written again.
+- Run it after `mipdrop`: `mipdrop` leaves compressed `.dtt` files as they are. Running `mipdrop` again from its backup writes uncompressed `.dtt` files, so run `repack` again afterwards.
+- `--method` and `--level` do not apply.
+- Verified in game after Textures and Voice languages.
 
 ## Order with the other steps
 

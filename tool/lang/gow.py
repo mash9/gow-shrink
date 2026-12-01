@@ -6,6 +6,9 @@ import shutil
 from dataclasses import dataclass, field
 
 
+KEEP_NONE = 'none'
+
+
 class LangError(Exception):
     pass
 
@@ -15,11 +18,12 @@ class LangConfig:
     table: str
     items: tuple[str, ...]
     voices: dict[int, str] = field(default_factory=dict)
+    allow_none: bool = False
 
     @classmethod
     def from_json(cls, raw: dict) -> 'LangConfig':
-        return cls(raw['table'], tuple(raw['items']),
-                   {int(k): v for k, v in raw.get('voices', {}).items()})
+        return cls(raw.get('table', ''), tuple(raw['items']),
+                   {int(k): v for k, v in raw.get('voices', {}).items()}, bool(raw.get('allow_none')))
 
 
 @dataclass
@@ -35,6 +39,8 @@ def _native(rel: str) -> str:
 
 
 def read_language_table(exec_dir: str, cfg: LangConfig) -> list[TextLanguage]:
+    if not cfg.table:
+        return []
     files = sorted(glob.glob(os.path.join(exec_dir, _native(cfg.table))))
     if not files:
         return []

@@ -49,6 +49,18 @@ python -m tool prune "<GameDir>" --backup "<BackupDir>\prune" --game lop --key <
 python -m tool mipdrop "<GameDir>" --drop 1 --in-place --backup "<BackupDir>\mipdrop" --game lop --key <AESKey>
 ```
 
+## NieR:Automata
+
+Verified in game with all three steps.
+
+```bat
+python -m pip install numpy
+python -m tool mipdrop "<GameDir>" --drop 1 --min-res 256 --in-place --backup "<BackupDir>\mipdrop" --game nier
+python -m tool lang "<GameDir>" --keep english --backup "<BackupDir>\lang" --game nier
+python -m pip install cricodecs
+python -m tool repack "<GameDir>" --backup "<BackupDir>\repack" --game nier
+```
+
 ## Resident Evil 7 biohazard
 
 ```bat

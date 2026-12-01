@@ -1,6 +1,6 @@
 # mipdrop: remove top texture mip levels
 
-`mipdrop` removes the top mip levels of every streamed texture and rewrites the `.texpack` files together with their `.toc` (God of War games), the `.pak` files (Resident Evil games, Atomic Heart, SUCCUBUS and Lies of P) or the `.utoc`/`.ucas` containers (SILENT HILL f, Stellar Blade). It was called `shrink` before, and `shrink` still works as an alias.
+`mipdrop` removes the top mip levels of every streamed texture and rewrites the `.texpack` files together with their `.toc` (God of War games), the `.pak` files (Resident Evil games, Atomic Heart, SUCCUBUS and Lies of P) the `.utoc`/`.ucas` containers (SILENT HILL f, Stellar Blade) or the `.cpk` archives (NieR:Automata). It was called `shrink` before, and `shrink` still works as an alias.
 
 Back to the [README](../README.md).
 
@@ -38,7 +38,7 @@ python -m tool verify "<GameDir>"
 | `--in-place` | Replace the files in the game folder |
 | `--out DIR` | Write the results to another folder instead (originals untouched) |
 | `--backup DIR` | With `--in-place`, move the originals here so `restore` can put them back |
-| `--game ah` / `--game gow` / `--game gowr` / `--game re7` / `--game re8` / `--game shf` / `--game sb` / `--game succubus` / `--game lop` | Refuse files that belong to another game (default: detect from the files) |
+| `--game ah` / `--game gow` / `--game gowr` / `--game re7` / `--game re8` / `--game shf` / `--game sb` / `--game succubus` / `--game lop` / `--game nier` | Refuse files that belong to another game (default: detect from the files) |
 | `--dry-run` | Print the plan without writing anything |
 
 ## Atomic Heart
@@ -251,6 +251,30 @@ python -m tool mipdrop "<GameDir>" --drop 1 --in-place --backup "<BackupDir>\mip
 - `--drop 1` removes 34.6 GiB of texture data before compression from 16,962 textures (2048 -> 1024: 7,201, 4096 -> 2048: 842). 940 packages used by the UI are left as they are. Run [`prune`](prune.md#lies-of-p-copies-in-several-paks) first. After `prune`, the paks went from 49.6 GiB to 24.2 GiB.
 - The rewritten paks are compressed with zlib like the originals, and the entries that were stored without compression are compressed too, so a separate `repack` is not needed. Changed entries are written without encryption; the index is encrypted again with the same key.
 - The texture quality settings use a mip bias of 1 at Medium and 0 at High and Epic, so after `--drop 1` Medium looks as before and High and Epic lose one level of detail.
+
+## NieR:Automata
+
+The textures are in 24 CRI `.cpk` archives in `data\` (20.0 GiB). Each model or map has a `.dat` file and a `.dtt` file with the same name, sometimes in different `.cpk` files: the `.dtt` holds the texture data (`.wtp`, complete DDS files) and the meshes, and the `.dat` holds the texture table (`.wta`) with the offset and size of each DDS file. numpy is needed.
+
+```bat
+python -m tool scan "<GameDir>" --drop 1 --min-res 256 --game nier
+python -m tool mipdrop "<GameDir>" --drop 1 --min-res 256 --in-place --backup "<BackupDir>\mipdrop" --game nier
+python -m tool verify "<GameDir>" --game nier
+```
+
+| Setting | Textures | Saved | Notes |
+|---|---|---|---|
+| **`--drop 1 --min-res 256`** | **14,138** | **7.55 GiB** (`.cpk` files 20.0 → 12.5 GiB) | **Used by the desktop app.** 4096 → 2048: 14, 2048 → 1024: 1,552, 1024 → 512: 6,521, 512 → 256: 6,051 |
+| `--drop 1` | 17,966 | 7.63 GiB | Also halves the 3,800 or so textures of 256 pixels and below |
+
+`--drop 1 --min-res 256` has been verified in game. An earlier version re-encoded the start of the `.dat` files in a way that did not unpack in place, and the game stopped at "Loading Booting System..."; if you ran the texture step before this was fixed, restore it and run it again.
+
+- Textures in the `ui`, `font`, `misctex` (map and icon textures), `credit` and `core` folders are left as they are, as are cube maps.
+- For each texture, the DDS header gets the new resolution, pitch and mip count, and the top levels are cut from its data; the `.wta` table gets the new offsets and sizes. The meshes after the texture data in the `.dtt` move up and keep their alignment. In the `.dat` only the `.wta` bytes change. Most `.dat` files are compressed with CRILAYLA; the tool keeps the compressed data of the rest of the file and encodes only the start of the file again, so their size hardly changes. The game unpacks compressed files in place, inside the buffer that holds them, so every compressed file the tool writes is checked to unpack in place without overwriting data it has not read yet; a file that would fail the check, or would not get smaller, is stored without compression.
+- The `.cpk` table, its checksum and the checksum of each changed file are written again. A `.cpk` with nothing to change is left as it is.
+- A `.dat` and its `.dtt` can sit in different `.cpk` files, so `--in-place` writes every new `.cpk` file first, checks them all, and replaces the originals only after all checks passed. It needs room for all the new files at once (about 12.5 GiB).
+- `verify` checks the checksums of every `.cpk` and that every `.wta` matches the DDS files in its `.wtp`; add `--quick` to skip the data checksums.
+- Run it before [`repack`](repack.md#nierautomata): `.dtt` files that `repack` has compressed are left as they are.
 
 ## Notes
 

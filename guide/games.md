@@ -45,6 +45,16 @@ All three steps were applied to one install and the game was played through with
 
 If the screen stays black after these steps, quit the game completely, end any `GoWR.exe` process that is still running (for example in Task Manager), and start the game again; it then shows normally. This appears to be a problem of the game itself rather than of the changed files. The voice step keeps English.
 
+## NieR:Automata
+
+| Step | Saved | Status |
+|---|---|---|
+| Textures | 7.55 GiB (`.cpk` files 20.0 → 12.5 GiB) | Verified in game |
+| Voice languages | about 0.35 GiB per language removed (0.71 GiB for both) | Verified in game (keeping Japanese) |
+| Compress .cpk files | 5.06 GiB after Textures (11.68 → 6.62 GiB) | Verified in game |
+
+The game keeps its models and world in 24 CRI `.cpk` archives. The texture step removes the top mip level of 14,138 model and world textures and leaves the textures of the UI, fonts and map icons as they are; no texture goes below 256 pixels (see [mipdrop.md](mipdrop.md#nierautomata)). The voice step keeps the voice languages you tick, English by default; set the game's voice language to one you keep. With nothing ticked, it removes both and the game has no voice-over. The last step compresses the `.dtt` files with the models and textures, which the game stores uncompressed, with the CRILAYLA compression it already uses for its `.dat` files (see [repack.md](repack.md#nierautomata)); run it after Textures. The cutscene videos (5.3 GiB) and the sound are not encoded again. With all three steps the `.cpk` files went from 20.0 GiB to 6.8 GiB and the whole install to 13.4 GiB.
+
 ## Resident Evil 7 biohazard
 
 | Step | Saved | Status |

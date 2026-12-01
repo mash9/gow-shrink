@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import collections
+import errno
 import functools
 import json
 import os
@@ -101,6 +102,7 @@ UE4_GAMES = ('ah', 'succubus', 'lop')
 REPACK_GAMES = UE4_GAMES
 DEDUP_GAMES = ('succubus', 'lop')
 PAK_GAMES = ('bmw',)
+CPK_GAMES = ('nier',)
 KEY_GAMES = load_key_names()
 TEXTURE_GAMES = tuple(g for g in GAME_INFO if g not in REPACK_GAMES + PAK_GAMES)
 
@@ -496,6 +498,8 @@ def _re8_rewrite(path: str, source: str, before: int, after: int, args, manifest
     elif os.path.abspath(out) in (os.path.abspath(source), os.path.abspath(path)):
         raise SystemExit('--out points at the source folder; refusing to overwrite the original')
     _check_free(out_dir or game_dir, after)
+    if in_place:
+        check_not_in_use([path])
     try:
         crcs = write(out)
         errs = verify(out, crcs)
@@ -511,6 +515,9 @@ def _re8_rewrite(path: str, source: str, before: int, after: int, args, manifest
     print(f'  output verified ({fmt_size(os.path.getsize(out))})')
     if not in_place:
         return True
+    if in_use([path]):
+        os.remove(out)
+        check_not_in_use([path])
     if not args.backup:
         os.replace(out, path)
         print('  replaced (no backup)')
@@ -659,6 +666,9 @@ def _mipdrop_re8(args) -> int:
 
 
 def cmd_scan(args) -> int:
+    if args.game in CPK_GAMES:
+        from .commands import cpk as cpk_cmd
+        return cpk_cmd.scan(args)
     if args.game in KPKA_GAMES:
         return _scan_re8(args)
     if args.game in ZEN_GAMES:
@@ -689,6 +699,9 @@ def cmd_scan(args) -> int:
 
 
 def cmd_verify(args) -> int:
+    if args.game in CPK_GAMES:
+        from .commands import cpk as cpk_cmd
+        return cpk_cmd.verify(args)
     if args.game in KPKA_GAMES:
         return _verify_re8(args)
     if args.game in ZEN_GAMES:
@@ -744,13 +757,55 @@ def _save_manifest(backup: str, m: dict) -> None:
     os.replace(p + '.tmp', p)
 
 
+def _cross_device(e: OSError) -> bool:
+    return getattr(e, 'winerror', None) == 17 or e.errno == errno.EXDEV
+
+
 def _move(src: str, dst: str) -> None:
     try:
         os.replace(src, dst)
-    except OSError:
-        shutil.copy2(src, dst + '.tmp')
-        os.replace(dst + '.tmp', dst)
+        return
+    except OSError as e:
+        if not _cross_device(e):
+            raise
+    shutil.copy2(src, dst + '.tmp')
+    os.replace(dst + '.tmp', dst)
+    try:
         os.remove(src)
+    except OSError:
+        os.remove(dst)
+        raise
+
+
+def in_use(paths: list[str]) -> list[str]:
+    if os.name != 'nt':
+        return []
+    import ctypes
+    from ctypes import wintypes
+    k32 = ctypes.WinDLL('kernel32', use_last_error=True)
+    k32.CreateFileW.restype = wintypes.HANDLE
+    k32.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID,
+                                wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+    k32.CloseHandle.argtypes = [wintypes.HANDLE]
+    bad = []
+    for path in paths:
+        if not os.path.exists(path):
+            continue
+        h = k32.CreateFileW(path, 0x80000000, 0, None, 3, 0x80, None)
+        if h is None or h == wintypes.HANDLE(-1).value:
+            if ctypes.get_last_error() in (32, 33):
+                bad.append(path)
+        else:
+            k32.CloseHandle(h)
+    return bad
+
+
+def check_not_in_use(paths: list[str]) -> None:
+    bad = in_use(paths)
+    if bad:
+        names = ', '.join(os.path.basename(p) for p in bad[:8]) + (f' and {len(bad) - 8} more' if len(bad) > 8 else '')
+        raise SystemExit(f'[FAIL] {names} {"is" if len(bad) == 1 else "are"} in use by another program '
+                         f'(close the game and any tool that has it open); nothing was replaced')
 
 
 def _volume_dir(path: str) -> str:
@@ -1106,6 +1161,9 @@ def cmd_lightmap(args) -> int:
 
 
 def cmd_mipdrop(args) -> int:
+    if args.game in CPK_GAMES:
+        from .commands import cpk as cpk_cmd
+        return cpk_cmd.mipdrop(args)
     if args.game in UE4_GAMES:
         return _mipdrop_ah(args)
     if args.game == 'bmw':
@@ -1760,14 +1818,18 @@ def cmd_lang(args) -> int:
         raise SystemExit(f'no voice language files under {exec_dir} (expected the game folder or its exec folder)')
     table = lang.read_language_table(exec_dir, cfg)
 
-    keep = _match_keep(args.keep or [], installed)
+    wants = args.keep or []
+    remove_all = [w.lower() for w in wants] == [lang.KEEP_NONE]
+    if remove_all and not cfg.allow_none:
+        raise SystemExit(f'--keep {lang.KEEP_NONE} is not available for {GAMES[args.game]}')
+    keep = set() if remove_all else _match_keep(wants, installed)
     for code in args.keep_for or []:
         try:
             keep.add(lang.voice_folder_for(table, code, cfg))
         except lang.LangError as e:
             raise SystemExit(str(e))
 
-    if not keep:
+    if not keep and not remove_all:
         print(f'{"voice language":24} {"size":>12}  items')
         for name, items in installed.items():
             print(f'{name:24} {fmt_size(sum(s for _, s in items))}  {len(items)}')
@@ -1781,7 +1843,8 @@ def cmd_lang(args) -> int:
                     v = '?'
                 print(f'  {t.code:8} {t.name:14} -> {v}')
         print()
-        print('choose what to keep with --keep <voice language> or --keep-for <text language code>')
+        print('choose what to keep with --keep <voice language> or --keep-for <text language code>'
+              + (f', or remove every voice language with --keep {lang.KEEP_NONE}' if cfg.allow_none else ''))
         return 0
 
     unknown = keep - set(installed)
@@ -1792,7 +1855,7 @@ def cmd_lang(args) -> int:
         print('nothing to remove')
         return 0
     freed = sum(s for n in remove for _, s in installed[n])
-    print(f'keep: {", ".join(sorted(keep))}')
+    print(f'keep: {", ".join(sorted(keep)) or "none (the game has no voice-over afterwards)"}')
     print(f'remove: {", ".join(remove)} ({fmt_size(freed)})')
     if args.dry_run:
         return 0
@@ -1822,6 +1885,9 @@ def cmd_lang(args) -> int:
 
 
 def cmd_repack(args) -> int:
+    if args.game in CPK_GAMES:
+        from .commands import cpk as cpk_cmd
+        return cpk_cmd.repack(args)
     from .package import uepak
     paks = uepak.find_paks(args.paths)
     if not paks:
@@ -1884,7 +1950,7 @@ def cmd_repack(args) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m tool", description='Install size reduction tool for Atomic Heart, God of War (2018), God of War Ragnarok, '
-                                             'SILENT HILL f, Stellar Blade, SUCCUBUS, Resident Evil Village and '
+                                             'NieR:Automata, SILENT HILL f, Stellar Blade, SUCCUBUS, Resident Evil Village and '
                                              'Resident Evil 7 on PC')
     sub = ap.add_subparsers(dest='cmd', required=True)
 
@@ -1966,8 +2032,9 @@ def main(argv: list[str] | None = None) -> int:
     add_game_arg(p, REPACK_GAMES)
     p.set_defaults(func=cmd_lightmap)
 
-    p = sub.add_parser('repack', help='(ah, sb, succubus) compress the uncompressed entries of Unreal Engine 4 .pak files')
-    p.add_argument('paths', nargs='+', help='game folder, .pak files or folders')
+    p = sub.add_parser('repack', help='(ah, sb, succubus, lop) compress the uncompressed entries of Unreal Engine 4 .pak files; '
+                                      '(nier) compress the uncompressed .cpk entries with CRILAYLA')
+    p.add_argument('paths', nargs='+', help='game folder, .pak/.cpk files or folders')
     p.add_argument('--method', choices=['zlib', 'lz4'], default='zlib',
                    help='compression method (default: zlib)')
     p.add_argument('--level', type=int, default=6, metavar='N',
@@ -1976,7 +2043,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument('--backup', metavar='DIR',
                    help='backup folder for the original .pak files; without it originals are replaced')
     p.add_argument('--dry-run', action='store_true', help='print the estimate without writing anything')
-    add_game_arg(p, REPACK_GAMES + ('sb',))
+    add_game_arg(p, REPACK_GAMES + ('sb',) + CPK_GAMES)
     p.set_defaults(func=cmd_repack)
 
     p = sub.add_parser('restore', help='restore originals from the backup')

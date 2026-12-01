@@ -6,38 +6,39 @@ Game Optimization Wrench reduces the install size of PC games. It lowers texture
 
 ## Supported games
 
-| Game | Executable | Install size | After all steps |
-|---|---|---|---|
-| [Atomic Heart](guide/games.md#atomic-heart) | `AtomicHeart.exe` | about 158 GB | about 55 GB |
-| [God of War (2018)](guide/games.md#god-of-war-2018) | `GoW.exe` | about 65 GB | about 25 GB |
-| [God of War Ragnarök](guide/games.md#god-of-war-ragnarök) | `GoWR.exe` | about 176 GB | about 70 GB |
-| [Lies of P](guide/games.md#lies-of-p) | `LOP.exe` | about 61 GB | about 28 GB |
-| [Resident Evil 7 biohazard](guide/games.md#resident-evil-7-biohazard) | `re7.exe` | about 65 GB | about 16 GB |
-| [Resident Evil Village](guide/games.md#resident-evil-village) | `re8.exe` | about 38 GB | about 15 GB |
-| [SILENT HILL f](guide/games.md#silent-hill-f) | `SHf.exe` | about 50 GB | about 27 GB |
-| [Stellar Blade](guide/games.md#stellar-blade) | `SB.exe` | about 65 GB | about 36 GB |
-| [SUCCUBUS](guide/games.md#succubus) | `Succubus.exe` | about 124 GB | about 20 GB |
+| Game | Executable | Install size | After all steps | Last checked |
+|---|---|---|---|---|
+| [Atomic Heart](guide/games.md#atomic-heart) | `AtomicHeart.exe` | about 158 GB | about 55 GB | 2026-11-28 |
+| [God of War (2018)](guide/games.md#god-of-war-2018) | `GoW.exe` | about 65 GB | about 25 GB | 2026-11-15 |
+| [God of War Ragnarök](guide/games.md#god-of-war-ragnarök) | `GoWR.exe` | about 176 GB | about 70 GB | 2026-11-15 |
+| [Lies of P](guide/games.md#lies-of-p) | `LOP.exe` | about 61 GB | about 28 GB | 2026-12-01 |
+| [NieR:Automata](guide/games.md#nierautomata) | `NieRAutomata.exe` | about 27 GB | about 14 GB | 2026-12-01 |
+| [Resident Evil 7 biohazard](guide/games.md#resident-evil-7-biohazard) | `re7.exe` | about 65 GB | about 16 GB | 2026-11-19 |
+| [Resident Evil Village](guide/games.md#resident-evil-village) | `re8.exe` | about 38 GB | about 15 GB | 2026-11-19 |
+| [SILENT HILL f](guide/games.md#silent-hill-f) | `SHf.exe` | about 50 GB | about 27 GB | 2026-11-16 |
+| [Stellar Blade](guide/games.md#stellar-blade) | `SB.exe` | about 65 GB | about 36 GB | 2026-11-28 |
+| [SUCCUBUS](guide/games.md#succubus) | `Succubus.exe` | about 124 GB | about 20 GB | 2026-11-30 |
 
 The steps of each game, what they save and how they were checked are in [guide/games.md](guide/games.md).
 
 ### Unsupported games
 
-| Game | Executable | Reason |
-|---|---|---|
-| Black Myth: Wukong | `b1.exe` | The game checks the RSA signature in the `.sig` file next to each `.pak` and does not start when a signature is missing or does not match, so it rejects any pak the tool rewrites. |
-| PRAGMATA | `PRAGMATA.exe` | Same as Resident Evil Requiem: the game verifies a signature on its `.pak` files, so it rejects any pak the tool rewrites. |
-| Resident Evil Requiem | `re9.exe` | The game verifies a signature on its `.pak` files, so it rejects any pak the tool rewrites. (RE7 and RE8 have no such check and are supported.) |
+| Game | Executable | Reason | Last checked |
+|---|---|---|---|
+| Black Myth: Wukong | `b1.exe` | The game checks the RSA signature in the `.sig` file next to each `.pak` and does not start when a signature is missing or does not match, so it rejects any pak the tool rewrites. | 2026-11-29 |
+| PRAGMATA | `PRAGMATA.exe` | Same as Resident Evil Requiem: the game verifies a signature on its `.pak` files, so it rejects any pak the tool rewrites. | 2026-11-29 |
+| Resident Evil Requiem | `re9.exe` | The game verifies a signature on its `.pak` files, so it rejects any pak the tool rewrites. (RE7 and RE8 have no such check and are supported.) | 2026-11-29 |
 
 ## Using the desktop app
 
 1. Download `gow-shrink.exe` from the [Releases](https://github.com/mash9/gow-shrink/releases) page and double-click it. It needs no Python and already includes every extra package.
-2. Pick the game in the list on the left.
+2. Pick the game in the list on the left; type in the search box above the list to filter it.
 3. Press **Change folder** and select the folder that contains the game's executable (see the table above). The dot next to the game turns green when the folder is found.
 4. Decide whether to keep the original files (see below).
 5. Press **Run** on the first step and confirm. The progress bar shows how far the step is; the output at the bottom shows the details.
 6. Start the game and check it before you run the next step. Run the steps from top to bottom.
 
-Each step shows about how much it saves. Some steps have options under their description: on the Stellar Blade voice step, tick the languages you want to keep, and the saved amount updates as you tick. Every step asks for confirmation before it starts; if it already ran since the app was opened, the question also says whether running it again would remove more.
+Each step shows about how much it saves. Some steps have options under their description: on the Stellar Blade voice step, tick the languages you want to keep, and the saved amount updates as you tick. A language the step always keeps, such as the Korean voice of Stellar Blade, is shown ticked and cannot be unticked. Every step asks for confirmation before it starts; if it already ran since the app was opened, the question also says whether running it again would remove more.
 
 ### Keeping the original files
 
@@ -59,16 +60,16 @@ With the switch off, the original files are replaced and cannot be restored exce
 Every step can also be run from Command Prompt with Python 3.11+, and the command line has more commands and options than the app (for example a different texture level, or keeping several voice languages in other games). The commands for each game, the extra packages they need, and how to keep a backup and restore it, are in [guide/commands.md](guide/commands.md).
 
 | Command | What it does | Games |
-|---|---|---|
+|---|---|---|---|
 | [`mipdrop`](guide/mipdrop.md) | Removes the top mip levels of streamed textures | All |
 | [`lang`](guide/lang.md) | Removes voice languages you do not keep | All but SILENT HILL f |
 | [`lightmap`](guide/lightmap.md) | Removes the top mip levels of baked lightmaps and shadowmaps | Atomic Heart, SUCCUBUS |
 | [`shvol`](guide/shvol.md) | Halves the resolution of the SH lighting volumes | God of War (2018) |
 | [`prune`](guide/prune.md) | Removes pak entries replaced by later patches or copied in DLC paks, or copies of packages stored in several paks | Lies of P, Resident Evil 7, Resident Evil Village, SUCCUBUS |
-| [`repack`](guide/repack.md) | Compresses uncompressed `.pak` entries | Atomic Heart, Lies of P, Stellar Blade, SUCCUBUS |
+| [`repack`](guide/repack.md) | Compresses uncompressed `.pak` or `.cpk` entries | Atomic Heart, Lies of P, NieR:Automata, Stellar Blade, SUCCUBUS |
 | `restore` | Puts the originals back from a backup folder | All |
 
-Extra Python packages for the command line: numpy (God of War 2018, SILENT HILL f), lz4 (God of War Ragnarök), pyooz (SILENT HILL f, Stellar Blade), pycryptodome (Lies of P). The desktop app includes them all.
+Extra Python packages for the command line: numpy (God of War 2018, NieR:Automata, SILENT HILL f), lz4 (God of War Ragnarök), pyooz (SILENT HILL f, Stellar Blade), pycryptodome (Lies of P), cricodecs (NieR:Automata `repack`). The desktop app includes them all.
 
 Lies of P encrypts the index of its `.pak` files. The tool needs the AES-256 key of that index and does not ship it; enter it with **Enter key** next to **Change folder** in the desktop app, or pass it with `--key` on the command line (see [guide/commands.md](guide/commands.md#before-you-start)).
 

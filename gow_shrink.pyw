@@ -49,6 +49,9 @@ C = {
 }
 
 SCALE = 1.0
+SCROLL_STEP = 110
+SCROLL_EASE = 0.22
+SCROLL_FRAME_MS = 12
 
 
 def px(v: float) -> int:
@@ -70,10 +73,14 @@ class Step:
     choice_options: tuple[tuple[str, str], ...] = ()
     choice_sizes: tuple[float, ...] = ()
     choice_always: tuple[tuple[str, str], ...] = ()
+    choice_fixed: tuple[tuple[str, str], ...] = ()
 
     def kept(self, selected) -> list[str]:
         picked = [v for v, _ in self.choice_options if v in selected]
         return [v for v, _ in self.choice_always] + picked if self.choice_always else picked or [self.choice_empty]
+
+    def fixed(self) -> list[tuple[str, str]]:
+        return list(self.choice_always or self.choice_fixed)
 
     def saved_for(self, selected) -> str:
         if not self.choice_sizes:
@@ -99,7 +106,8 @@ def _step(s: dict) -> Step:
                 tuple(s.get('requires', ())), s.get('repeat_warning', ''), c.get('arg', ''), c.get('empty', ''),
                 tuple(c.get('default', ())), tuple((o[0], o[1]) for o in c.get('options', ())),
                 tuple(float(o[2]) for o in c.get('options', ())) if all(len(o) > 2 for o in c.get('options', ()))
-                else (), tuple((o[0], o[1]) for o in c.get('always', ())))
+                else (), tuple((o[0], o[1]) for o in c.get('always', ())),
+                tuple((o[0], o[1]) for o in c.get('fixed', ())))
 
 
 @dataclass(frozen=True)
@@ -498,23 +506,144 @@ class Bar(tk.Canvas):
         draw_shapes(self, w, h, shapes)
 
 
+class ScrollBar(tk.Canvas):
+    def __init__(self, parent, target: tk.Canvas):
+        super().__init__(parent, width=px(10), bg=parent['bg'], highlightthickness=0, bd=0)
+        self.target = target
+        self.first, self.last = 0.0, 1.0
+        self.hover = False
+        self.grab: tuple[int, float] | None = None
+        self.bind('<Configure>', lambda _: self._draw())
+        self.bind('<Enter>', lambda _: self._hover(True))
+        self.bind('<Leave>', lambda _: self._hover(False))
+        self.bind('<Button-1>', self._press)
+        self.bind('<B1-Motion>', self._drag)
+        self.bind('<ButtonRelease-1>', self._release)
+
+    def set(self, first, last) -> None:
+        self.first, self.last = float(first), float(last)
+        self._draw()
+
+    def _hover(self, on: bool) -> None:
+        self.hover = on
+        self._draw()
+
+    def _thumb(self) -> tuple[float, float]:
+        h = self.winfo_height()
+        span = self.last - self.first
+        size = max(px(24), span * h)
+        top = self.first / max(1e-9, 1 - span) * (h - size) if span < 1 else 0
+        return top, top + size
+
+    def _draw(self) -> None:
+        self.delete('all')
+        if self.last - self.first >= 1:
+            return
+        w, h = self.winfo_width(), self.winfo_height()
+        top, bottom = self._thumb()
+        color = C['line_hover'] if self.hover or self.grab else C['line']
+        inset = px(2)
+        draw_shapes(self, w, h, [rrect(inset, top, w - inset, bottom, (w - 2 * inset) / 2, fill=color)])
+
+    def _press(self, e) -> None:
+        getattr(self.master, 'stop_scroll', lambda: None)()
+        top, bottom = self._thumb()
+        span = self.last - self.first
+        if not top <= e.y <= bottom:
+            self.target.yview_moveto(min(1 - span, max(0.0, e.y / max(1, self.winfo_height()) - span / 2)))
+        self.grab = (e.y, self.first)
+
+    def _drag(self, e) -> None:
+        if self.grab is None:
+            return
+        y, first = self.grab
+        span = self.last - self.first
+        top, bottom = self._thumb()
+        track = max(1.0, self.winfo_height() - (bottom - top))
+        self.target.yview_moveto(min(1 - span, max(0.0, first + (e.y - y) / track * (1 - span))))
+
+    def _release(self, _) -> None:
+        self.grab = None
+        self._draw()
+
+
 class ScrollList(tk.Frame):
-    def __init__(self, parent):
-        super().__init__(parent, bg=parent['bg'])
-        self.canvas = tk.Canvas(self, bg=parent['bg'], highlightthickness=0, bd=0)
-        self.canvas.pack(fill='both', expand=True)
-        self.inner = tk.Frame(self.canvas, bg=parent['bg'])
+    def __init__(self, parent, bg: str | None = None, fill: bool = False):
+        bg = bg or parent['bg']
+        super().__init__(parent, bg=bg)
+        self.fill = fill
+        self.columnconfigure(0, weight=1)
+        self.rowconfigure(0, weight=1)
+        self.canvas = tk.Canvas(self, bg=bg, highlightthickness=0, bd=0)
+        self.canvas.grid(row=0, column=0, sticky='nsew')
+        self.bar = ScrollBar(self, self.canvas)
+        self.bar.grid(row=0, column=1, sticky='ns', padx=(0, px(2)))
+        self.canvas.configure(yscrollcommand=self.bar.set)
+        self.inner = tk.Frame(self.canvas, bg=bg)
         self.win = self.canvas.create_window(0, 0, window=self.inner, anchor='nw')
-        self.canvas.bind('<Configure>', lambda e: self.canvas.itemconfigure(self.win, width=e.width))
-        self.inner.bind('<Configure>', lambda _: self.canvas.configure(scrollregion=self.canvas.bbox('all')))
+        self.canvas.bind('<Configure>', lambda _: self._region())
+        self.inner.bind('<Configure>', lambda _: self._region())
         self.bind_all('<MouseWheel>', self._wheel, add='+')
+        self.shape = (0, 0, 0)
+        self.target: float | None = None
+        self.anim = None
+        if fill:
+            self.after(200, self._watch)
+
+    def _watch(self) -> None:
+        self._region()
+        self.after(200, self._watch)
+
+    def _region(self) -> None:
+        w, h = self.canvas.winfo_width(), self.canvas.winfo_height()
+        need = self.inner.winfo_reqheight()
+        if (w, h, need) == self.shape:
+            return
+        self.shape = (w, h, need)
+        self.canvas.itemconfigure(self.win, width=w)
+        if self.fill:
+            self.canvas.itemconfigure(self.win, height=max(h, need))
+        self.canvas.configure(scrollregion=(0, 0, w, max(h, need) if self.fill else need))
+        if need <= h:
+            self.target = None
+            self.canvas.yview_moveto(0)
 
     def _wheel(self, e) -> None:
         w = self.winfo_containing(e.x_root, e.y_root)
         while w is not None and w is not self:
+            if isinstance(w, tk.Text):
+                return
             w = w.master
-        if w is self and self.inner.winfo_height() > self.canvas.winfo_height():
-            self.canvas.yview_scroll(-1 if e.delta > 0 else 1, 'units')
+        if w is self and self.inner.winfo_reqheight() > self.canvas.winfo_height():
+            top = self._limit()
+            start = self.target if self.target is not None else self.canvas.canvasy(0)
+            self.target = min(top, max(0.0, start - e.delta / 120 * px(SCROLL_STEP)))
+            if self.anim is None:
+                self.anim = self.after(0, self._tick)
+
+    def _limit(self) -> float:
+        return max(0.0, float(self.shape[2] if not self.fill else max(self.shape[1], self.shape[2]))
+                   - self.canvas.winfo_height())
+
+    def _tick(self) -> None:
+        self.anim = None
+        if self.target is None:
+            return
+        total = max(1.0, self._limit() + self.canvas.winfo_height())
+        cur = self.canvas.canvasy(0)
+        diff = self.target - cur
+        if abs(diff) < 1:
+            self.canvas.yview_moveto(self.target / total)
+            self.target = None
+            return
+        step = diff * SCROLL_EASE
+        if abs(step) < 1:
+            step = 1 if diff > 0 else -1
+        self.canvas.yview_moveto((cur + step) / total)
+        self.anim = self.after(SCROLL_FRAME_MS, self._tick)
+
+    def stop_scroll(self) -> None:
+        self.target = None
 
 
 class NavItem(tk.Frame):
@@ -640,21 +769,42 @@ class App:
         self._label(head, 'Install size reduction', 'small', 'faint').pack(anchor='w')
         self._label(side, 'GAMES', 'section', 'faint').grid(row=1, column=0, sticky='w', padx=px(20),
                                                             pady=(px(6), px(6)))
+        box = tk.Frame(side, bg=C['console'], highlightthickness=1, highlightbackground=C['line'],
+                       highlightcolor=C['accent'], padx=px(10), pady=px(6))
+        box.grid(row=2, column=0, sticky='ew', padx=px(16), pady=(0, px(10)))
+        self.search = tk.StringVar()
+        self.search_entry = tk.Entry(box, textvariable=self.search, font=self.f['small'], bg=C['console'],
+                                     fg=C['text'], insertbackground=C['text'], relief='flat', bd=0,
+                                     highlightthickness=0)
+        self.search_entry.pack(fill='x')
+        self.search_hint = tk.Label(box, text='Search games', font=self.f['small'], fg=C['faint'],
+                                    bg=C['console'], anchor='w', cursor='xterm', bd=0, padx=0, pady=0)
+        self.search_hint.place(x=0, rely=0.5, anchor='w')
+        self.search_hint.bind('<Button-1>', lambda _: self.search_entry.focus_set())
+        self.search_entry.bind('<Escape>', lambda _: self.search.set(''))
+        self.search.trace_add('write', lambda *_: self._refresh_nav())
         self.nav_list = ScrollList(side)
         self.nav_list.grid(row=3, column=0, sticky='nsew', pady=(0, px(12)))
         foot = tk.Frame(side, bg=C['side'], padx=px(20), pady=px(14))
         foot.grid(row=4, column=0, sticky='ew')
-        self._label(foot, f'{len(self.games)} supported games', 'tiny', 'faint').pack(anchor='w')
+        self.count_label = self._label(foot, '', 'tiny', 'faint')
+        self.count_label.pack(anchor='w')
 
     def _content(self) -> None:
-        main = tk.Frame(self.root, bg=C['bg'], padx=px(32), pady=px(26))
-        main.grid(row=0, column=1, sticky='nsew')
+        pane = tk.Frame(self.root, bg=C['bg'])
+        pane.grid(row=0, column=1, sticky='nsew')
+        pane.columnconfigure(0, weight=1)
+        pane.rowconfigure(1, weight=1)
+        scroll = ScrollList(pane, bg=C['bg'], fill=True)
+        scroll.grid(row=1, column=0, sticky='nsew')
+        main = tk.Frame(scroll.inner, bg=C['bg'], padx=px(32))
+        main.pack(fill='both', expand=True, pady=(0, px(26)))
         main.columnconfigure(0, weight=1)
         main.rowconfigure(5, weight=1)
         self.main = main
 
-        head = tk.Frame(main, bg=C['bg'])
-        head.grid(row=0, column=0, sticky='ew')
+        head = tk.Frame(pane, bg=C['bg'], padx=px(32))
+        head.grid(row=0, column=0, sticky='ew', pady=(px(26), 0), padx=(0, px(12)))
         head.columnconfigure(0, weight=1)
         self.title = self._label(head, '', 'title', anchor='w')
         self.title.grid(row=0, column=0, sticky='w')
@@ -732,12 +882,21 @@ class App:
         self._save()
 
     def _refresh_nav(self) -> None:
-        order = list(self.games.values())
-        for g in order:
+        query = self.search.get().strip().casefold()
+        if query:
+            self.search_hint.place_forget()
+        else:
+            self.search_hint.place(x=0, rely=0.5, anchor='w')
+        everything = list(self.games.values())
+        order = [g for g in everything if not query or query in f'{g.name} {g.exe} {g.key}'.casefold()]
+        for g in everything:
             item = self.nav.get(g.key)
             if item is None:
                 item = self.nav[g.key] = NavItem(self.nav_list.inner, g, self.f, self._select)
             item.pack_forget()
+        total = len(everything)
+        self.count_label.configure(text=f'{len(order)} of {total} supported games' if query
+                                   else f'{total} supported games')
         for g in order:
             self.nav[g.key].pack(fill='x', padx=px(10), pady=px(1))
             done = sum(self.status[(g.key, st.id)] == 'done' for st in g.steps)
@@ -955,11 +1114,16 @@ class App:
                 saved.configure(text=f'≈ {st.saved_for(chosen)}')
             self._save()
 
-        for n, (value, label) in enumerate(st.choice_options):
-            var = tk.BooleanVar(value=value in self.choices.get(key, ()))
+        fixed = st.fixed()
+        box.vars = []
+        for n, (value, label) in enumerate(fixed + list(st.choice_options)):
+            locked = n < len(fixed)
+            var = tk.BooleanVar(value=locked or value in self.choices.get(key, ()))
+            box.vars.append(var)
             tk.Checkbutton(box, text=label, variable=var, command=lambda v=value, x=var: toggle(v, x),
                            font=self.f['small'], fg=C['text'], bg=box['bg'], activebackground=box['bg'],
                            activeforeground=C['text'], selectcolor=C['button'], highlightthickness=0, bd=0,
+                           disabledforeground=C['faint'], state='disabled' if locked else 'normal',
                            anchor='w').grid(row=n // cols, column=n % cols, sticky='w', pady=px(1))
         return box
 
@@ -1076,7 +1240,7 @@ class App:
         again = ''
         if st.choice_options:
             kept = st.kept(chosen)
-            labels = [label for v, label in st.choice_always + st.choice_options if v in kept]
+            labels = [label for v, label in st.fixed() + list(st.choice_options) if v in kept or (v, label) in st.fixed()]
             again += f'\n\nKept: {", ".join(labels) if labels else "none of the listed choices"}'
         if st.repeat_warning and self.status[(g.key, st.id)] == 'done':
             again = f'\n\nThis step already ran. {st.repeat_warning}'
@@ -1313,9 +1477,9 @@ class App:
 def setup_window(root: tk.Tk) -> None:
     global SCALE
     SCALE = max(1.0, root.winfo_fpixels('1i') / 96)
-    root.title('gow-shrink')
+    root.title('Game Optimization Wrench')
     root.geometry(f'{px(1040)}x{px(820)}')
-    root.minsize(px(900), px(680))
+    root.minsize(px(900), px(480))
     if os.name == 'nt':
         try:
             import ctypes

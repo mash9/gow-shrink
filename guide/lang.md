@@ -1,6 +1,6 @@
 # lang: remove unused voice languages
 
-`lang` lists the installed voice languages and removes all but the ones you keep. It works on Atomic Heart, God of War (2018), God of War Ragnarök, Resident Evil 7 biohazard, Resident Evil Village and Stellar Blade.
+`lang` lists the installed voice languages and removes all but the ones you keep. It works on Atomic Heart, God of War (2018), God of War Ragnarök, NieR:Automata, Resident Evil 7 biohazard, Resident Evil Village and Stellar Blade.
 
 Back to the [README](../README.md).
 
@@ -13,6 +13,7 @@ Per-language audio lives in these places (relative to `exec\` for the God of War
 | Atomic Heart | Wwise files and lip-sync animations inside the `.pak` files (see below) | 10, 1.49-1.77 GiB each | about 15.1 GiB (English) |
 | God of War (2018) | `sound\pc_le\<language>\`, `wad\pc_le\soundbanks\<language>\` | 12, 0.26-0.33 GiB each | about 3.2 GiB |
 | God of War Ragnarök | `sound\pc_le\<language>.0.audiopack` + `.audiopack.toc`, `wad\pc_le\soundbanks\<language>\` | 13 (adds `arabic`), 1.28-1.47 GiB each | about 16.7 GiB |
+| NieR:Automata | `data\sound\<language>\`, `data\sound\stream\<language>\` | 2 (`English(US)`, `Japanese`), 0.35-0.36 GiB each | about 0.35 GiB |
 | Resident Evil 7 biohazard | Wwise packs and banks inside the `.pak` files (see below) | 6, 0.35-0.39 GiB each | about 1.8 GiB |
 | Resident Evil Village | Wwise packs and banks inside the `.pak` files (see below) | 9, 0.40-0.42 GiB each | about 3.3 GiB |
 | Stellar Blade | Localized packages inside the `.utoc`/`.ucas` containers (see below) | 9 besides Korean, 0.30-0.41 GiB each | about 2.4 GiB (English and Korean) |
@@ -67,6 +68,18 @@ python -m tool lang "<GameDir>" --keep english --backup "<BackupDir>\lang" --gam
 - `--keep russian` selects `Ru`. `--keep-for` is not available.
 - It has not been checked whether the game picks the `L10N` folder by text language or by voice language. Keep the game's voice language set to one you keep.
 
+## NieR:Automata
+
+```bat
+python -m tool lang "<GameDir>" --game nier
+python -m tool lang "<GameDir>" --keep english --backup "<BackupDir>\lang" --game nier
+python -m tool lang "<GameDir>" --keep none --backup "<BackupDir>\lang" --game nier
+```
+
+- The voice banks (`data\sound\<language>\*.bnk`) and the streamed voice files (`data\sound\stream\<language>\*.wsp`) of the languages you do not keep are removed. `--keep` takes `english` or `japanese`; `--keep none` removes both (about 0.71 GiB) and the game has no voice-over afterwards. `--keep-for` is not available.
+- Set the game's voice language to the one you keep before you remove the other. Verified in game keeping Japanese.
+- In the desktop app, tick the languages to keep; with nothing ticked both are removed.
+
 ## Resident Evil 7 biohazard
 
 Keeping only the English voice (`--keep english`) has been verified in game, together with `mipdrop` and `prune --dlc`.
@@ -118,7 +131,7 @@ python -m tool lang "<GameDir>" --keep korean --game sb
 ```
 
 - `--keep` takes the names above or culture codes (`en`, `ja`, `zh-Hans`, ...) and can be repeated. `--keep korean` removes every localized language. `--keep-for` is not available.
-- In the desktop app, tick the languages to keep on the voice step; with nothing ticked only Korean is kept.
+- In the desktop app, tick the languages to keep on the voice step. Korean is always kept and shows as a ticked box that cannot be unticked; with nothing else ticked only Korean is kept.
 - The removed packages are taken out of the `.utoc`, the `.ucas` and the container header (package list and the culture map that points the game at localized packages); the rest of each container is copied as is. No other package imports them.
 - `lang` always starts from the containers in the game folder, so it keeps what `mipdrop` has changed. To bring a removed language back, use `restore`.
 - If the game is set to a removed voice language, it falls back to the Korean voice. Keep the game's voice language set to one you keep.
