@@ -9,7 +9,7 @@ Game Optimization Wrench reduces the install size of PC games. It lowers texture
 | Game | Executable | Install size | After all steps | Last checked |
 |---|---|---|---|---|
 | [Atomic Heart](guide/games.md#atomic-heart) | `AtomicHeart.exe` | about 158 GB | about 55 GB | 2026-11-28 |
-| [Batman: Arkham City](guide/games.md#batman-arkham-city) | `Binaries\Win32\BatmanAC.exe` | about 18 GB | about 14 GB | 2026-12-03 |
+| [Batman: Arkham City](guide/games.md#batman-arkham-city) | `BatmanAC.exe` | about 18 GB | about 14 GB | 2026-12-03 |
 | [God of War (2018)](guide/games.md#god-of-war-2018) | `GoW.exe` | about 65 GB | about 25 GB | 2026-11-15 |
 | [God of War Ragnarök](guide/games.md#god-of-war-ragnarök) | `GoWR.exe` | about 176 GB | about 70 GB | 2026-11-15 |
 | [Lies of P](guide/games.md#lies-of-p) | `LOP.exe` | about 61 GB | about 28 GB | 2026-12-01 |
