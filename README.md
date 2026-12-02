@@ -9,6 +9,7 @@ Game Optimization Wrench reduces the install size of PC games. It lowers texture
 | Game | Executable | Install size | After all steps | Last checked |
 |---|---|---|---|---|
 | [Atomic Heart](guide/games.md#atomic-heart) | `AtomicHeart.exe` | about 158 GB | about 55 GB | 2026-11-28 |
+| [Batman: Arkham City](guide/games.md#batman-arkham-city) | `Binaries\Win32\BatmanAC.exe` | about 18 GB | about 14 GB | 2026-12-03 |
 | [God of War (2018)](guide/games.md#god-of-war-2018) | `GoW.exe` | about 65 GB | about 25 GB | 2026-11-15 |
 | [God of War Ragnarök](guide/games.md#god-of-war-ragnarök) | `GoWR.exe` | about 176 GB | about 70 GB | 2026-11-15 |
 | [Lies of P](guide/games.md#lies-of-p) | `LOP.exe` | about 61 GB | about 28 GB | 2026-12-01 |
@@ -62,14 +63,14 @@ Every step can also be run from Command Prompt with Python 3.11+, and the comman
 | Command | What it does | Games |
 |---|---|---|
 | [`mipdrop`](guide/mipdrop.md) | Removes the top mip levels of streamed textures | All |
-| [`lang`](guide/lang.md) | Removes voice languages you do not keep | All but SILENT HILL f |
-| [`lightmap`](guide/lightmap.md) | Removes the top mip levels of baked lightmaps and shadowmaps | Atomic Heart, SUCCUBUS |
+| [`lang`](guide/lang.md) | Removes voice languages you do not keep | All but SILENT HILL f (Batman: Arkham City: the voice tracks of the cutscene movies) |
+| [`lightmap`](guide/lightmap.md) | Removes the top mip levels of baked lightmaps and shadowmaps | Atomic Heart, Batman: Arkham City, SUCCUBUS |
 | [`shvol`](guide/shvol.md) | Halves the resolution of the SH lighting volumes | God of War (2018) |
 | [`prune`](guide/prune.md) | Removes pak entries replaced by later patches or copied in DLC paks, or copies of packages stored in several paks | Lies of P, Resident Evil 7, Resident Evil Village, SUCCUBUS |
-| [`repack`](guide/repack.md) | Compresses uncompressed `.pak` or `.cpk` entries | Atomic Heart, Lies of P, NieR:Automata, Stellar Blade, SUCCUBUS |
+| [`repack`](guide/repack.md) | Compresses uncompressed `.pak` or `.cpk` entries, or compresses LZO packages again with a stronger setting | Atomic Heart, Batman: Arkham City, Lies of P, NieR:Automata, Stellar Blade, SUCCUBUS |
 | `restore` | Puts the originals back from a backup folder | All |
 
-Extra Python packages for the command line: numpy (God of War 2018, NieR:Automata, SILENT HILL f), lz4 (God of War Ragnarök), pyooz (SILENT HILL f, Stellar Blade), pycryptodome (Lies of P), cricodecs (NieR:Automata `repack`). The desktop app includes them all.
+Extra Python packages for the command line: python-lzo (Batman: Arkham City), numpy (God of War 2018, NieR:Automata, SILENT HILL f), lz4 (God of War Ragnarök), pyooz (SILENT HILL f, Stellar Blade), pycryptodome (Lies of P), cricodecs (NieR:Automata `repack`). The desktop app includes them all.
 
 Lies of P encrypts the index of its `.pak` files. The tool needs the AES-256 key of that index and does not ship it; enter it with **Enter key** next to **Change folder** in the desktop app, or pass it with `--key` on the command line (see [guide/commands.md](guide/commands.md#before-you-start)).
 

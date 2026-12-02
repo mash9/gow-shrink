@@ -15,6 +15,26 @@ Back to the [README](../README.md).
 
 All four steps were applied to one install and the game was played without problems; the 19 paks went from 151.7 GiB to 45.4 GiB (Textures 151.7 → 131.1 GiB, then Voice languages and Compress .pak files → 57.7 GiB, then Lightmaps → 45.4 GiB) and the whole game folder to about 55 GB. Lightmaps ran last here, on the compressed paks. The Voice languages and Compress .pak files values are estimates; after the texture and voice steps, compression saves less on its own. Textures used by the UI are left as they are. The voice step keeps English. Run the steps in the order shown (see [repack.md](repack.md#order-with-the-other-steps)).
 
+## Batman: Arkham City
+
+| Step | Saved | Status |
+|---|---|---|
+| Textures | 2.82 GiB (`Textures`, `CharTextures` and `Normals` caches 3.77 → 0.95 GiB) | Verified in game |
+| Lightmaps | 0.48 GiB (`Lighting.tfc` 0.61 → 0.13 GiB) | Verified in game |
+| Movie voice languages | 0.29 GiB (French, Italian, German and Spanish tracks) | Verified in game |
+| Recompress .upk and .tfc files | 0.32 GiB after the steps above (about 0.6 GiB on unmodified files) | Verified in game |
+
+The Game of the Year Edition runs on Unreal Engine 3. Its executable is `Binaries\Win32\BatmanAC.exe`; select the game folder above `Binaries`. The game keeps the top mip levels of its textures in four texture file caches (`.tfc`) in `BmGame\CookedPCConsole`, and its 2,648 `.upk` packages, compressed with LZO, describe the textures and hold their small mips. All steps need the python-lzo package, which the desktop app includes.
+
+- **Textures** removes the top mip level of every texture with at least two levels in the `Textures`, `CharTextures` and `Normals` caches (about 8,000 textures, most of them 1024 → 512), removes that data and the 20 MiB of cache data that no texture uses, and updates the 1,331 packages that use the caches (see [mipdrop.md](mipdrop.md#batman-arkham-city)). UI textures are left as they are.
+- **Lightmaps** does the same for the 3,386 baked lightmaps and shadowmaps in `Lighting.tfc` (most of them 1024 → 512) and removes the 152 MiB of that file that no lightmap uses (see [lightmap.md](lightmap.md#batman-arkham-city)).
+- **Movie voice languages**: the game's own voice-over is English only, but each cutscene movie also carries French, Italian, German and Spanish voice tracks. The step removes the tracks of the languages you do not keep from the `.usm` files without encoding anything again; English and the music and effects tracks are always kept (see [lang.md](lang.md#batman-arkham-city)).
+- **Recompress .upk and .tfc files** compresses every block of the packages and every chunk of the caches again with `lzo1x_999`, the strongest setting of the LZO compression the game already uses, and updates the offsets in the packages (see [repack.md](repack.md#batman-arkham-city)). Run it last.
+
+An earlier version of the texture step missed the textures of `Engine.upk`, the package that defines the texture classes, and the game closed at start-up; if you ran it before this was fixed, restore it and run it again.
+
+The story cutscenes are only in `BmGame\MoviesStereo` (7.9 GiB), so that folder cannot be removed, and the video and sound are not encoded again. All four steps were applied to one install in this order and the game runs normally; `BmGame\CookedPCConsole` went from 8.60 GiB to 4.96 GiB and the whole install from about 18.2 GB to about 13.9 GB.
+
 ## Lies of P
 
 | Step | Saved | Status |

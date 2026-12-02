@@ -64,6 +64,104 @@
       ]
     }
   },
+  "bac": {
+    "title": "Batman: Arkham City",
+    "exe": "Binaries/Win32/BatmanAC.exe",
+    "dirs": {
+      "wad": "BmGame/CookedPCConsole",
+      "exec": "BmGame"
+    },
+    "app": {
+      "name": "Batman: Arkham City",
+      "requires": [
+        "lzo=python-lzo"
+      ],
+      "install_dirs": [],
+      "steps": [
+        {
+          "id": "mipdrop",
+          "title": "Textures",
+          "text": "Removes the top mip level of every texture stored in the .tfc texture file caches (textures kept inside the packages, such as those of the UI, are left as they are, and every texture keeps at least one level in the cache), also removes the cache data that no texture uses, and updates the .upk packages that use them.",
+          "saved": "2.82 GiB",
+          "args": [
+            "mipdrop",
+            "{game_dir}",
+            "--drop",
+            "1",
+            "--in-place"
+          ],
+          "repeat_warning": "Without a backup, running it again removes one more mip level."
+        },
+        {
+          "id": "lightmap",
+          "title": "Lightmaps",
+          "text": "Removes the top mip level of the baked lightmap and shadowmap textures in Lighting.tfc, also removes the data in that file that no lightmap uses, and updates the packages that use them.",
+          "saved": "0.48 GiB",
+          "args": [
+            "lightmap",
+            "{game_dir}",
+            "--drop",
+            "1",
+            "--in-place"
+          ],
+          "repeat_warning": "Without a backup, running it again removes one more mip level."
+        },
+        {
+          "id": "lang",
+          "title": "Movie voice languages",
+          "text": "The game's own voice-over is English only, but the cutscene movies also carry French, Italian, German and Spanish voice tracks. Keeps English and the languages you tick and removes the other voice tracks from the .usm files without encoding anything again. The music and effects tracks are always kept.",
+          "saved": "0.29 GiB",
+          "args": [
+            "lang",
+            "{game_dir}",
+            "{choices}"
+          ],
+          "choices": {
+            "arg": "--keep",
+            "always": [
+              [
+                "english",
+                "English"
+              ]
+            ],
+            "default": [],
+            "options": [
+              [
+                "french",
+                "French",
+                0.07
+              ],
+              [
+                "italian",
+                "Italian",
+                0.07
+              ],
+              [
+                "german",
+                "German",
+                0.07
+              ],
+              [
+                "spanish",
+                "Spanish",
+                0.07
+              ]
+            ]
+          }
+        },
+        {
+          "id": "repack",
+          "title": "Recompress .upk and .tfc files",
+          "text": "Compresses the blocks of the .upk packages and the chunks of the .tfc files again with lzo1x_999, the strongest setting of the LZO compression the game already uses, and updates the offsets in the packages. Nothing is encoded again. Run it last.",
+          "saved": "0.32 GiB",
+          "args": [
+            "repack",
+            "{game_dir}"
+          ]
+        }
+      ]
+    }
+  },
   "bmw": {
     "title": "Black Myth: Wukong",
     "exe": "b1.exe",

@@ -1,6 +1,6 @@
 # lang: remove unused voice languages
 
-`lang` lists the installed voice languages and removes all but the ones you keep. It works on Atomic Heart, God of War (2018), God of War Ragnarök, NieR:Automata, Resident Evil 7 biohazard, Resident Evil Village and Stellar Blade.
+`lang` lists the installed voice languages and removes all but the ones you keep. It works on Atomic Heart, God of War (2018), God of War Ragnarök, NieR:Automata, Resident Evil 7 biohazard, Resident Evil Village and Stellar Blade, and on the voice tracks of the cutscene movies of Batman: Arkham City.
 
 Back to the [README](../README.md).
 
@@ -135,6 +135,24 @@ python -m tool lang "<GameDir>" --keep korean --game sb
 - The removed packages are taken out of the `.utoc`, the `.ucas` and the container header (package list and the culture map that points the game at localized packages); the rest of each container is copied as is. No other package imports them.
 - `lang` always starts from the containers in the game folder, so it keeps what `mipdrop` has changed. To bring a removed language back, use `restore`.
 - If the game is set to a removed voice language, it falls back to the Korean voice. Keep the game's voice language set to one you keep.
+
+## Batman: Arkham City
+
+The game's own voice-over is English only (`BmGame\CookedPCConsole\English(US)`), but each cutscene movie (CRI `.usm` in `BmGame\Movies` and `BmGame\MoviesStereo`) carries six audio tracks: music and effects, English, French, Italian, German and Spanish. `lang` removes the voice tracks of the languages you do not keep; the music and effects track is always kept.
+
+```bat
+python -m tool lang "<GameDir>" --game bac
+python -m tool lang "<GameDir>" --keep english --backup "<BackupDir>\lang" --game bac
+```
+
+| Language | Size in the movies |
+|---|---|
+| English | 0.41 GiB |
+| French, Italian, German, Spanish | 0.07 GiB each |
+
+- `--keep english` removes 0.29 GiB from 33 movies. Verified in game. The desktop app always keeps English.
+- Nothing is encoded again: the data chunks of the removed tracks are taken out of the file, and the seek table of the video and the file size in the stream table get the new values. The removed tracks stay listed in the stream table, with no data.
+- With `--backup`, a later run starts from the backed-up movies, so you can keep more languages again.
 
 ## Notes
 

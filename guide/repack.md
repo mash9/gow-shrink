@@ -1,6 +1,6 @@
 # repack: compress uncompressed .pak files
 
-`repack` compresses the uncompressed entries of Unreal Engine 4 `.pak` files (Atomic Heart, Lies of P, Stellar Blade and SUCCUBUS) and of the CRI `.cpk` archives of NieR:Automata. On Lies of P, `mipdrop` already compresses these entries when it rewrites the paks, so `repack` is only needed if you skip `mipdrop`.
+`repack` compresses the uncompressed entries of Unreal Engine 4 `.pak` files (Atomic Heart, Lies of P, Stellar Blade and SUCCUBUS) and of the CRI `.cpk` archives of NieR:Automata. On Batman: Arkham City it compresses the LZO-compressed packages and texture file caches again with a stronger LZO setting. On Lies of P, `mipdrop` already compresses these entries when it rewrites the paks, so `repack` is only needed if you skip `mipdrop`.
 
 Back to the [README](../README.md).
 
@@ -89,6 +89,19 @@ python -m tool repack "<GameDir>" --backup "<BackupDir>\repack" --game nier
 - Run it after `mipdrop`: `mipdrop` leaves compressed `.dtt` files as they are. Running `mipdrop` again from its backup writes uncompressed `.dtt` files, so run `repack` again afterwards.
 - `--method` and `--level` do not apply.
 - Verified in game after Textures and Voice languages.
+
+## Batman: Arkham City
+
+The packages and the `.tfc` caches are already compressed with LZO, in 128 KiB blocks, but not with its strongest setting. `repack` compresses every block again with `lzo1x_999` and keeps the new block only when it is smaller; the game unpacks any LZO1X data. The python-lzo package is needed; `--method` and `--level` do not apply.
+
+```bat
+python -m tool repack "<GameDir>" --dry-run --game bac
+python -m tool repack "<GameDir>" --backup "<BackupDir>\repack" --game bac
+```
+
+- On unmodified files it saves about 0.6 GiB: packages 3.28 → 3.02 GiB (7.9 %), `Textures.tfc` 7.6 %, `CharTextures.tfc` 8.9 %, `Normals.tfc` 8.2 %, `Lighting.tfc` 11.2 %. After `mipdrop` and `lightmap` the caches are smaller, and it saves 0.32 GiB. It takes about two minutes on 8 cores. Verified in game, after the other three steps.
+- The chunks of the caches change size, so every package gets the new offset and size of each chunk it uses. Each new block is unpacked again and compared before it is kept, and every new file is checked before the originals are replaced; files that do not get smaller are left as they are.
+- Run it last: `mipdrop` and `lightmap` only compress the blocks they change.
 
 ## Order with the other steps
 

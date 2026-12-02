@@ -1,6 +1,6 @@
 # mipdrop: remove top texture mip levels
 
-`mipdrop` removes the top mip levels of every streamed texture and rewrites the `.texpack` files together with their `.toc` (God of War games), the `.pak` files (Resident Evil games, Atomic Heart, SUCCUBUS and Lies of P) the `.utoc`/`.ucas` containers (SILENT HILL f, Stellar Blade) or the `.cpk` archives (NieR:Automata). It was called `shrink` before, and `shrink` still works as an alias.
+`mipdrop` removes the top mip levels of every streamed texture and rewrites the `.texpack` files together with their `.toc` (God of War games), the `.pak` files (Resident Evil games, Atomic Heart, SUCCUBUS and Lies of P) the `.utoc`/`.ucas` containers (SILENT HILL f, Stellar Blade), the `.cpk` archives (NieR:Automata) or the `.tfc` texture file caches together with the `.upk` packages (Batman: Arkham City). It was called `shrink` before, and `shrink` still works as an alias.
 
 Back to the [README](../README.md).
 
@@ -38,7 +38,7 @@ python -m tool verify "<GameDir>"
 | `--in-place` | Replace the files in the game folder |
 | `--out DIR` | Write the results to another folder instead (originals untouched) |
 | `--backup DIR` | With `--in-place`, move the originals here so `restore` can put them back |
-| `--game ah` / `--game gow` / `--game gowr` / `--game re7` / `--game re8` / `--game shf` / `--game sb` / `--game succubus` / `--game lop` / `--game nier` | Refuse files that belong to another game (default: detect from the files) |
+| `--game ah` / `--game bac` / `--game gow` / `--game gowr` / `--game re7` / `--game re8` / `--game shf` / `--game sb` / `--game succubus` / `--game lop` / `--game nier` | Refuse files that belong to another game (default: detect from the files) |
 | `--dry-run` | Print the plan without writing anything |
 
 ## Atomic Heart
@@ -275,6 +275,32 @@ python -m tool verify "<GameDir>" --game nier
 - A `.dat` and its `.dtt` can sit in different `.cpk` files, so `--in-place` writes every new `.cpk` file first, checks them all, and replaces the originals only after all checks passed. It needs room for all the new files at once (about 12.5 GiB).
 - `verify` checks the checksums of every `.cpk` and that every `.wta` matches the DDS files in its `.wtp`; add `--quick` to skip the data checksums.
 - Run it before [`repack`](repack.md#nierautomata): `.dtt` files that `repack` has compressed are left as they are.
+
+## Batman: Arkham City
+
+The packages in `BmGame\CookedPCConsole` (Unreal Engine 3, compressed with LZO) describe each texture and hold its small mips; the large mips are chunks in the texture file caches `Textures.tfc`, `CharTextures.tfc` and `Normals.tfc` (3.77 GiB) next to them. The python-lzo package is needed.
+
+```bat
+python -m pip install python-lzo
+python -m tool scan "<GameDir>" --drop 1 --game bac
+python -m tool mipdrop "<GameDir>" --drop 1 --in-place --backup "<BackupDir>\mipdrop" --game bac
+python -m tool verify "<GameDir>" --game bac
+```
+
+| Setting | Textures | Saved | Notes |
+|---|---|---|---|
+| **`--drop 1`** | **68,914 copies in 1,326 packages** | **2.82 GiB** (`.tfc` files 3.77 → 0.95 GiB) | **Used by the desktop app.** 4096 → 2048: 4, 2048 → 1024: 5,447, 1024 → 512: 38,970, 512 → 256: 14,877, 256 → 128: 9,614 |
+| `--drop 2` | the same | 3.54 GiB | 1024 → 256 for most textures |
+
+`--drop 1` has been verified in game (menus and play). An earlier version missed the textures of `Engine.upk`, which defines the texture classes itself, and the game closed at start-up; if you ran it before this was fixed, restore it and run it again. The counts are texture copies: the same texture is stored in many level packages, and all copies point to the same chunks in the cache (about 8,000 distinct textures).
+
+- Only levels stored in a `.tfc` file are removed, and every texture keeps at least one of them, so textures that keep only their small mips inside the package (all UI textures among them) are left as they are, as are the lightmaps in `Lighting.tfc`.
+- For each texture, the removed mips are cut from the package together with the top levels the game's cooker had already marked as unused, and the texture gets its new size and mip counts. The rest of the texture keeps its place in the package, so the offsets of the small mips stored there stay valid.
+- A chunk is removed from the cache only when no remaining mip in any package points to it. The cache data that no texture points to at all (4.6 MiB in `Textures.tfc`, 15.2 MiB in `CharTextures.tfc`) is removed as well; the only thing that refers to it is the cooker's own record in `GlobalPersistentCookerData.upk`, which the game does not load. Every package that points into a cache that changed gets the new offsets, also when none of its own textures lose a level (1,331 packages in all).
+- Only the compressed blocks that contain changed bytes are compressed again (with `lzo1x_999`); the other blocks are copied as they are, so a package without changes is written back byte for byte.
+- The caches are shared by all packages, so the command works on the whole folder only, writes every new file as `*.gowshrink.tmp` first, checks them all and replaces the originals only after every check passed. It needs room for all the new files at once (about 3.7 GiB).
+- The lightmaps in `Lighting.tfc` are handled by [`lightmap`](lightmap.md#batman-arkham-city).
+- `verify` checks that every package decompresses, that its textures can be read, and that every chunk they point to is where they say.
 
 ## Notes
 

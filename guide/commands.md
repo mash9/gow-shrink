@@ -23,6 +23,18 @@ python -m tool lang "<GameDir>" --keep english --backup "<BackupDir>\lang" --gam
 python -m tool repack "<GameDir>" --backup "<BackupDir>\repack" --game ah
 ```
 
+## Batman: Arkham City
+
+Verified in game with all four steps. `<GameDir>` is the folder above `Binaries\Win32\BatmanAC.exe`.
+
+```bat
+python -m pip install python-lzo
+python -m tool mipdrop "<GameDir>" --drop 1 --in-place --backup "<BackupDir>\mipdrop" --game bac
+python -m tool lightmap "<GameDir>" --drop 1 --in-place --backup "<BackupDir>\lightmap" --game bac
+python -m tool lang "<GameDir>" --keep english --backup "<BackupDir>\lang" --game bac
+python -m tool repack "<GameDir>" --backup "<BackupDir>\repack" --game bac
+```
+
 ## God of War (2018)
 
 ```bat

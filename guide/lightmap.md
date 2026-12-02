@@ -1,6 +1,6 @@
 # lightmap: remove top lightmap mip levels
 
-`lightmap` removes the top mip levels of the baked lightmap and shadowmap textures in the `*_BuiltData` packages and rewrites the `.pak` files. It works on Atomic Heart and SUCCUBUS. It is separate from [`mipdrop`](mipdrop.md), which handles the other textures and does not touch these.
+`lightmap` removes the top mip levels of the baked lightmap and shadowmap textures in the `*_BuiltData` packages and rewrites the `.pak` files. It works on Atomic Heart, SUCCUBUS and Batman: Arkham City. It is separate from [`mipdrop`](mipdrop.md), which handles the other textures and does not touch these.
 
 Back to the [README](../README.md).
 
@@ -53,3 +53,17 @@ python -m tool restore --backup "<BackupDir>\lightmap"
 - Before a pak is written, each changed package is parsed again: the remaining mip chain of every texture, the inline mip data and the registry bytes must match the original. Each new pak is checked (every entry decompressed and compared) before it replaces the original.
 - The paks are rewritten with the compression they already have, so `lightmap` can run before or after `repack` ([guide/repack.md](repack.md)).
 - With `--backup`, every run rebuilds from the backed-up original, so a second run does not remove more levels. Use a separate backup folder for this step: the backup of another step holds paks from before that step. Without a backup, running it again removes one more level.
+
+## Batman: Arkham City
+
+The baked lightmaps (`LightMapTexture2D`) and shadowmaps (`ShadowMapTexture2D`) keep their large mips in `BmGame\CookedPCConsole\Lighting.tfc` (0.61 GiB). They are handled the same way as the textures in [mipdrop.md](mipdrop.md#batman-arkham-city). The python-lzo package is needed.
+
+```bat
+python -m tool lightmap "<GameDir>" --drop 1 --in-place --dry-run --game bac
+python -m tool lightmap "<GameDir>" --drop 1 --in-place --backup "<BackupDir>\lightmap" --game bac
+```
+
+- `--drop 1` removes the top level of 3,386 lightmaps (1024 → 512: 2,538, 512 → 256: 375, 256 → 128: 473) and rewrites 431 packages: `Lighting.tfc` goes from 0.61 GiB to 0.13 GiB (0.48 GiB saved). Verified in game, after `mipdrop --drop 1`.
+- 152 MiB of `Lighting.tfc` (its start) is used by no lightmap and is removed too; only the cooker's record in `GlobalPersistentCookerData.upk`, which the game does not load, refers to it.
+- Lightmaps with a single level in the cache, and those kept inside the packages, are left as they are.
+- Run it after `mipdrop` and before `repack`. Like `mipdrop`, it works on the whole folder and replaces the files only after every new file has been checked.
