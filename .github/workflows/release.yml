@@ -24,7 +24,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install build tools and packages
-        run: python -m pip install pyinstaller==6.11.1 numpy==2.4.5 lz4==4.4.5 pyooz==0.0.8 pycryptodome==4.6.0 pillow==12.2.0 cricodecs==1.2.0 python-lzo==1.15
+        run: python -m pip install pyinstaller==6.11.1 numpy==2.4.5 lz4==4.4.5 pyooz==0.0.8 pycryptodome==4.6.0 pillow==12.2.0 cricodecs==1.2.0 python-lzo==1.15 zstandard==0.25.0
 
       - name: Build gow-shrink.exe
         run: >
@@ -36,6 +36,7 @@ jobs:
           --hidden-import Crypto.Cipher.AES
           --hidden-import cricodecs
           --hidden-import lzo
+          --hidden-import zstandard
           --collect-binaries cricodecs
           gow_shrink.pyw
 

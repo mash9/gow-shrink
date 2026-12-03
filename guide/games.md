@@ -15,6 +15,24 @@ Back to the [README](../README.md).
 
 All four steps were applied to one install and the game was played without problems; the 19 paks went from 151.7 GiB to 45.4 GiB (Textures 151.7 → 131.1 GiB, then Voice languages and Compress .pak files → 57.7 GiB, then Lightmaps → 45.4 GiB) and the whole game folder to about 55 GB. Lightmaps ran last here, on the compressed paks. The Voice languages and Compress .pak files values are estimates; after the texture and voice steps, compression saves less on its own. Textures used by the UI are left as they are. The voice step keeps English. Run the steps in the order shown (see [repack.md](repack.md#order-with-the-other-steps)).
 
+## Baldur's Gate 3
+
+| Step | Saved | Status |
+|---|---|---|
+| Textures | 57.4 GiB (`VirtualTextures.pak` 78.48 → 29.11 GiB, `Textures.pak` 12.01 → 4.03 GiB) | Verified in game |
+| Text languages | up to 0.22 GiB (13 to 31 MiB per language) | Not checked in game yet |
+| Compress .pak files | 3.4 GiB after Textures (`VirtualTextures.pak` 29.11 → 26.03 GiB, `Textures.pak` 4.03 → 3.71 GiB) | Verified in game |
+
+Textures and then Compress .pak files were applied to one install and the game runs normally with correct textures; the two packages went from 90.5 GiB to 29.7 GiB.
+
+Its executable is `bin\bg3.exe`; select the game folder above `bin`. Almost all world textures are Granite virtual textures in `Data\VirtualTextures.pak` and its 19 parts (78.48 GiB of the 144.7 GiB in `Data`); the textures of characters, items and effects are `.dds` files in `Data\Textures.pak` and its 3 parts (12.01 GiB).
+
+- **Textures** removes the top mip level of 15,573 of the 15,595 virtual textures (most of them 2048 → 1024 and 1024 → 512): the tile sets fall back to the next level for those tiles, as they already do for textures and layers with fewer levels, and the page files are packed again without them. It also removes the top mip level of 7,651 of the 8,413 `.dds` textures in `Textures.pak`; the 301 that the game's texture resources mark as not streamed, the 275 that no texture resource lists, and cube maps and volume textures are left as they are (see [mipdrop.md](mipdrop.md#baldurs-gate-3)). Nothing is encoded again. The step needs free space for the whole new `VirtualTextures.pak`, about 29 GiB, even with a backup folder on the same drive.
+- **Text languages**: the voice-over is English only (`Localization\Voice.pak`, 14 GiB), so this step only removes the text of the languages you do not keep, one folder per language in `Data\Localization`. English is always kept (see [lang.md](lang.md#baldurs-gate-3)).
+- **Compress .pak files** compresses the tiles inside the virtual texture page files again with LZ4 instead of the weaker FastLZ, a codec the game's texture streaming already includes, and compresses the `.dds` textures of `Textures.pak` again with zstd instead of LZ4. The texture data is the same after decompression. The virtual texture files themselves stay uncompressed in the package: the game reads them directly from the package and breaks when they are compressed (see [repack.md](repack.md#baldurs-gate-3)). Run it last.
+
+The texture resources of the game (`TextureBank` in `Shared.pak` and others) also list a width and height for each texture, but 1,449 of them already differ from the `.dds` file in the original install, in both directions, so they are left as they are.
+
 ## Batman: Arkham City
 
 | Step | Saved | Status |

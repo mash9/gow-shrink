@@ -136,6 +136,27 @@ python -m tool lang "<GameDir>" --keep korean --game sb
 - `lang` always starts from the containers in the game folder, so it keeps what `mipdrop` has changed. To bring a removed language back, use `restore`.
 - If the game is set to a removed voice language, it falls back to the Korean voice. Keep the game's voice language set to one you keep.
 
+## Baldur's Gate 3
+
+The voice-over is English only (`Data\Localization\Voice.pak`, 14 GiB), so `lang` removes text languages here: each language other than English has its own folder in `Data\Localization` with its `.pak` files (and, for Chinese, Japanese and Korean, a second pak with fonts). English is in `Localization\English.pak` and is always kept.
+
+```bat
+python -m tool lang "<GameDir>" --game bg3
+python -m tool lang "<GameDir>" --keep english --keep korean --backup "<BackupDir>\lang" --game bg3
+```
+
+| Language | Size |
+|---|---|
+| Chinese (Traditional) | 31.4 MiB |
+| Chinese (Simplified) | 23.4 MiB |
+| Japanese | 20.2 MiB |
+| Korean | 19.5 MiB |
+| the 10 others | 13 to 16 MiB each |
+
+- The language names are the folder names in lower case: `brazilianportuguese`, `chinese`, `chinesetraditional`, `french`, `german`, `italian`, `japanese`, `korean`, `latinspanish`, `polish`, `russian`, `spanish`, `turkish`, `ukrainian`. Removing all of them frees 0.22 GiB.
+- Set the game's language to one you keep. Not checked in game yet.
+- With `--backup`, the folders are moved there and `restore` puts them back.
+
 ## Batman: Arkham City
 
 The game's own voice-over is English only (`BmGame\CookedPCConsole\English(US)`), but each cutscene movie (CRI `.usm` in `BmGame\Movies` and `BmGame\MoviesStereo`) carries six audio tracks: music and effects, English, French, Italian, German and Spanish. `lang` removes the voice tracks of the languages you do not keep; the music and effects track is always kept.

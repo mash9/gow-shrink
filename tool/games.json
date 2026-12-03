@@ -162,6 +162,141 @@
       ]
     }
   },
+  "bg3": {
+    "title": "Baldur's Gate 3",
+    "exe": "bin/bg3.exe",
+    "dirs": {
+      "wad": "Data",
+      "exec": "Data"
+    },
+    "app": {
+      "name": "Baldur's Gate 3",
+      "requires": [
+        "lz4",
+        "zstandard"
+      ],
+      "install_dirs": [],
+      "steps": [
+        {
+          "id": "mipdrop",
+          "title": "Textures",
+          "text": "Removes the top mip level of the virtual textures in VirtualTextures.pak, which hold almost all of the world's textures, and of the streamed .dds textures in Textures.pak, such as those of characters, items and effects. For the virtual textures the tile sets fall back to the next level, as they already do for textures with fewer levels. Textures used by the UI are left as they are, and nothing is encoded again. The new VirtualTextures.pak is written next to the original first and needs about 29 GiB of free space.",
+          "saved": "57.4 GiB",
+          "args": [
+            "mipdrop",
+            "{game_dir}",
+            "--drop",
+            "1",
+            "--in-place"
+          ],
+          "repeat_warning": "Without a backup, running it again removes one more mip level of the textures in Textures.pak."
+        },
+        {
+          "id": "lang",
+          "title": "Text languages",
+          "text": "The voice-over is English only. Keeps the English text and the text languages you tick and removes the other languages' folders from Data\\Localization. Set the game's language to one you keep.",
+          "saved": "0.22 GiB",
+          "args": [
+            "lang",
+            "{game_dir}",
+            "{choices}"
+          ],
+          "choices": {
+            "arg": "--keep",
+            "always": [
+              [
+                "english",
+                "English"
+              ]
+            ],
+            "default": [],
+            "options": [
+              [
+                "chinese",
+                "Chinese (Simplified)",
+                0.023
+              ],
+              [
+                "chinesetraditional",
+                "Chinese (Traditional)",
+                0.031
+              ],
+              [
+                "french",
+                "French",
+                0.015
+              ],
+              [
+                "german",
+                "German",
+                0.014
+              ],
+              [
+                "italian",
+                "Italian",
+                0.014
+              ],
+              [
+                "japanese",
+                "Japanese",
+                0.02
+              ],
+              [
+                "korean",
+                "Korean",
+                0.019
+              ],
+              [
+                "polish",
+                "Polish",
+                0.015
+              ],
+              [
+                "brazilianportuguese",
+                "Portuguese (Brazil)",
+                0.013
+              ],
+              [
+                "russian",
+                "Russian",
+                0.016
+              ],
+              [
+                "latinspanish",
+                "Spanish (Latin America)",
+                0.014
+              ],
+              [
+                "spanish",
+                "Spanish (Spain)",
+                0.014
+              ],
+              [
+                "turkish",
+                "Turkish",
+                0.013
+              ],
+              [
+                "ukrainian",
+                "Ukrainian",
+                0.015
+              ]
+            ]
+          }
+        },
+        {
+          "id": "repack",
+          "title": "Compress .pak files",
+          "text": "Compresses the tiles inside the virtual texture page files of VirtualTextures.pak again with LZ4 instead of FastLZ, and the .dds textures in Textures.pak again with zstd instead of LZ4. The texture data stays the same. It takes about 20 minutes. Run it last.",
+          "saved": "3.4 GiB",
+          "args": [
+            "repack",
+            "{game_dir}"
+          ]
+        }
+      ]
+    }
+  },
   "bmw": {
     "title": "Black Myth: Wukong",
     "exe": "b1.exe",

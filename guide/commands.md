@@ -23,6 +23,17 @@ python -m tool lang "<GameDir>" --keep english --backup "<BackupDir>\lang" --gam
 python -m tool repack "<GameDir>" --backup "<BackupDir>\repack" --game ah
 ```
 
+## Baldur's Gate 3
+
+`mipdrop` and `repack` have been verified in game; `lang` has not been checked in game yet. `<GameDir>` is the folder above `bin\bg3.exe`. `mipdrop` needs free space for the whole new `VirtualTextures.pak` (about 29 GiB), even with a backup folder on the same drive. Replace `korean` with the text languages you keep.
+
+```bat
+python -m pip install lz4 zstandard
+python -m tool mipdrop "<GameDir>" --drop 1 --in-place --backup "<BackupDir>\mipdrop" --game bg3
+python -m tool lang "<GameDir>" --keep english --keep korean --backup "<BackupDir>\lang" --game bg3
+python -m tool repack "<GameDir>" --backup "<BackupDir>\repack" --game bg3
+```
+
 ## Batman: Arkham City
 
 Verified in game with all four steps. `<GameDir>` is the folder above `Binaries\Win32\BatmanAC.exe`.

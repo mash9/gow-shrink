@@ -1,6 +1,6 @@
 # repack: compress uncompressed .pak files
 
-`repack` compresses the uncompressed entries of Unreal Engine 4 `.pak` files (Atomic Heart, Lies of P, Stellar Blade and SUCCUBUS) and of the CRI `.cpk` archives of NieR:Automata. On Batman: Arkham City it compresses the LZO-compressed packages and texture file caches again with a stronger LZO setting. On Lies of P, `mipdrop` already compresses these entries when it rewrites the paks, so `repack` is only needed if you skip `mipdrop`.
+`repack` compresses the uncompressed entries of Unreal Engine 4 `.pak` files (Atomic Heart, Lies of P, Stellar Blade and SUCCUBUS) and of the CRI `.cpk` archives of NieR:Automata. On Batman: Arkham City it compresses the LZO-compressed packages and texture file caches again with a stronger LZO setting. On Baldur's Gate 3 it compresses the tiles inside the virtual texture page files again with LZ4 instead of FastLZ, and the `.dds` textures with zstd. On Lies of P, `mipdrop` already compresses these entries when it rewrites the paks, so `repack` is only needed if you skip `mipdrop`.
 
 Back to the [README](../README.md).
 
@@ -102,6 +102,29 @@ python -m tool repack "<GameDir>" --backup "<BackupDir>\repack" --game bac
 - On unmodified files it saves about 0.6 GiB: packages 3.28 → 3.02 GiB (7.9 %), `Textures.tfc` 7.6 %, `CharTextures.tfc` 8.9 %, `Normals.tfc` 8.2 %, `Lighting.tfc` 11.2 %. After `mipdrop` and `lightmap` the caches are smaller, and it saves 0.32 GiB. It takes about two minutes on 8 cores. Verified in game, after the other three steps.
 - The chunks of the caches change size, so every package gets the new offset and size of each chunk it uses. Each new block is unpacked again and compared before it is kept, and every new file is checked before the originals are replaced; files that do not get smaller are left as they are.
 - Run it last: `mipdrop` and `lightmap` only compress the blocks they change.
+
+## Baldur's Gate 3
+
+Verified in game after `mipdrop --drop 1`.
+
+- **Virtual textures** (`VirtualTextures.pak`): the game's texture streaming (Granite) reads the page files (`.gtp`) and tile sets (`.gts`) directly from the package, so they must stay uncompressed there. Compressing the tile sets left the world textures broken, and compressing the page files made the game hang while loading. Instead, `repack` recompresses each tile inside the page files: the tiles are compressed with FastLZ, and `repack` unpacks them and compresses them again with LZ4 HC, the other tile codec Granite includes (`lz4`/`lz40.1.0`). It then packs the pages again and writes the new codec, the new tile positions and the largest tile size into each tile set. Each new tile is unpacked again and compared with the original before it is kept. The pure Python FastLZ decoder uses one process per core.
+- **`.dds` textures** (`Textures.pak`): they are compressed with LZ4; `repack` stores them with zstd (level 9), which the game reads, and keeps the original bytes of an entry when zstd saves less than 1 %.
+
+```bat
+python -m tool repack "<GameDir>" --dry-run --game bg3
+python -m tool repack "<GameDir>" --backup "<BackupDir>\repack" --game bg3
+```
+
+| Files | After `mipdrop --drop 1` (measured) |
+|---|---|
+| `VirtualTextures.pak` | 29.11 → 26.03 GiB (1,353,802 tiles) |
+| `Textures.pak` | 4.03 → 3.71 GiB |
+
+- It took 18 minutes on 16 logical cores, almost all of it for the tiles. On unmodified files the tiles shrink by about the same share, 11 %.
+- `--only gtp` and `--only dds` choose what to compress. `--method lz4` keeps the `.dds` entries at LZ4, which saves nothing; it does not change the tile codec. `--level` does not apply.
+- Running it again skips the tile sets that already use LZ4 tiles. `verify` reports a `VirtualTextures.pak` whose tile sets or page files are compressed in the package; restore it from the backup.
+- The other packages are left as they are: the `.dds` files of `Gustav_Textures.pak` and the UI textures of `Game.pak` would save only 20 and 56 MiB, and the voice, sound and model files are already compressed.
+- Run it last. `mipdrop` keeps the tiles as they are, so it also works on tile sets that already use LZ4 tiles.
 
 ## Order with the other steps
 

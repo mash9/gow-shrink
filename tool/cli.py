@@ -104,6 +104,7 @@ DEDUP_GAMES = ('succubus', 'lop')
 PAK_GAMES = ('bmw',)
 CPK_GAMES = ('nier',)
 UPK_GAMES = ('bac',)
+LSPK_GAMES = ('bg3',)
 KEY_GAMES = load_key_names()
 TEXTURE_GAMES = tuple(g for g in GAME_INFO if g not in REPACK_GAMES + PAK_GAMES)
 
@@ -673,6 +674,9 @@ def cmd_scan(args) -> int:
     if args.game in UPK_GAMES:
         from .commands import upk as upk_cmd
         return upk_cmd.scan(args)
+    if args.game in LSPK_GAMES:
+        from .commands import lspk as lspk_cmd
+        return lspk_cmd.scan(args)
     if args.game in KPKA_GAMES:
         return _scan_re8(args)
     if args.game in ZEN_GAMES:
@@ -709,6 +713,9 @@ def cmd_verify(args) -> int:
     if args.game in UPK_GAMES:
         from .commands import upk as upk_cmd
         return upk_cmd.verify(args)
+    if args.game in LSPK_GAMES:
+        from .commands import lspk as lspk_cmd
+        return lspk_cmd.verify(args)
     if args.game in KPKA_GAMES:
         return _verify_re8(args)
     if args.game in ZEN_GAMES:
@@ -1177,6 +1184,9 @@ def cmd_mipdrop(args) -> int:
     if args.game in UPK_GAMES:
         from .commands import upk as upk_cmd
         return upk_cmd.mipdrop(args)
+    if args.game in LSPK_GAMES:
+        from .commands import lspk as lspk_cmd
+        return lspk_cmd.mipdrop(args)
     if args.game in UE4_GAMES:
         return _mipdrop_ah(args)
     if args.game == 'bmw':
@@ -1820,6 +1830,9 @@ def cmd_lang(args) -> int:
     if args.game in UPK_GAMES:
         from .commands import upk as upk_cmd
         return upk_cmd.lang(args)
+    if args.game in LSPK_GAMES:
+        from .commands import lspk as lspk_cmd
+        return lspk_cmd.lang(args)
     if args.game == 'sb':
         return _lang_sb(args)
     if args.game == 'ah':
@@ -1907,6 +1920,15 @@ def cmd_repack(args) -> int:
     if args.game in UPK_GAMES:
         from .commands import upk as upk_cmd
         return upk_cmd.repack(args)
+    if args.game in LSPK_GAMES:
+        from .commands import lspk as lspk_cmd
+        return lspk_cmd.repack(args)
+    if args.only:
+        raise SystemExit(f'--only is not available for {GAMES[args.game]}')
+    args.method = args.method or 'zlib'
+    if args.method == 'zstd':
+        raise SystemExit(f'--method zstd is not available for {GAMES[args.game]}')
+    args.level = 6 if args.level is None else args.level
     from .package import uepak
     paks = uepak.find_paks(args.paths)
     if not paks:
@@ -1968,7 +1990,8 @@ def cmd_repack(args) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="python -m tool", description='Install size reduction tool for Atomic Heart, Batman: Arkham City, God of War (2018), '
+    ap = argparse.ArgumentParser(prog="python -m tool", description="Install size reduction tool for Atomic Heart, Baldur's Gate 3, Batman: Arkham City, "
+                                             'God of War (2018), '
                                              'God of War Ragnarok, NieR:Automata, SILENT HILL f, Stellar Blade, SUCCUBUS, '
                                              'Resident Evil Village and '
                                              'Resident Evil 7 on PC')
@@ -2026,7 +2049,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument('--backup', metavar='DIR',
                    help='move removed files and folders (re7/re8: the original .pak files) here instead of deleting them')
     p.add_argument('--dry-run', action='store_true', help='print the plan without changing anything')
-    add_game_arg(p, games_with('lang') + LANG_MODULE_GAMES + ('ah', 'sb') + UPK_GAMES)
+    add_game_arg(p, games_with('lang') + LANG_MODULE_GAMES + ('ah', 'sb') + UPK_GAMES + LSPK_GAMES)
     p.set_defaults(func=cmd_lang)
 
     p = sub.add_parser('prune', help='(re7/re8) remove pak entries that a later patch pak replaces; '
@@ -2054,17 +2077,21 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser('repack', help='(ah, sb, succubus, lop) compress the uncompressed entries of Unreal Engine 4 .pak files; '
                                       '(nier) compress the uncompressed .cpk entries with CRILAYLA; '
-                                      '(bac) compress the packages and texture file caches again with lzo1x_999')
+                                      '(bac) compress the packages and texture file caches again with lzo1x_999; '
+                                      '(bg3) recompress the virtual texture tiles with LZ4 and the .dds textures '
+                                      'with zstd')
     p.add_argument('paths', nargs='+', help='game folder, .pak/.cpk files or folders')
-    p.add_argument('--method', choices=['zlib', 'lz4'], default='zlib',
-                   help='compression method (default: zlib)')
-    p.add_argument('--level', type=int, default=6, metavar='N',
+    p.add_argument('--method', choices=['zlib', 'lz4', 'zstd'], default=None,
+                   help='compression method (default: zlib; bg3 .dds: zstd, or lz4)')
+    p.add_argument('--level', type=int, default=None, metavar='N',
                    help='compression level (zlib 1-9, lz4 1-12; default: 6)')
+    p.add_argument('--only', action='append', metavar='KIND',
+                   help='(bg3) compress only these kinds: gtp, dds (repeatable; default: all)')
     p.add_argument('--workers', type=int, metavar='N', help='worker processes (default: CPU count - 1)')
     p.add_argument('--backup', metavar='DIR',
                    help='backup folder for the original .pak files; without it originals are replaced')
     p.add_argument('--dry-run', action='store_true', help='print the estimate without writing anything')
-    add_game_arg(p, REPACK_GAMES + ('sb',) + CPK_GAMES + UPK_GAMES)
+    add_game_arg(p, REPACK_GAMES + ('sb',) + CPK_GAMES + UPK_GAMES + LSPK_GAMES)
     p.set_defaults(func=cmd_repack)
 
     p = sub.add_parser('restore', help='restore originals from the backup')

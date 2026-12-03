@@ -1,6 +1,6 @@
 # mipdrop: remove top texture mip levels
 
-`mipdrop` removes the top mip levels of every streamed texture and rewrites the `.texpack` files together with their `.toc` (God of War games), the `.pak` files (Resident Evil games, Atomic Heart, SUCCUBUS and Lies of P) the `.utoc`/`.ucas` containers (SILENT HILL f, Stellar Blade), the `.cpk` archives (NieR:Automata) or the `.tfc` texture file caches together with the `.upk` packages (Batman: Arkham City). It was called `shrink` before, and `shrink` still works as an alias.
+`mipdrop` removes the top mip levels of every streamed texture and rewrites the `.texpack` files together with their `.toc` (God of War games), the `.pak` files (Resident Evil games, Atomic Heart, SUCCUBUS and Lies of P) the `.utoc`/`.ucas` containers (SILENT HILL f, Stellar Blade), the `.cpk` archives (NieR:Automata), the `.tfc` texture file caches together with the `.upk` packages (Batman: Arkham City) or the `.pak` files of Baldur's Gate 3. It was called `shrink` before, and `shrink` still works as an alias.
 
 Back to the [README](../README.md).
 
@@ -38,7 +38,7 @@ python -m tool verify "<GameDir>"
 | `--in-place` | Replace the files in the game folder |
 | `--out DIR` | Write the results to another folder instead (originals untouched) |
 | `--backup DIR` | With `--in-place`, move the originals here so `restore` can put them back |
-| `--game ah` / `--game bac` / `--game gow` / `--game gowr` / `--game re7` / `--game re8` / `--game shf` / `--game sb` / `--game succubus` / `--game lop` / `--game nier` | Refuse files that belong to another game (default: detect from the files) |
+| `--game ah` / `--game bac` / `--game bg3` / `--game gow` / `--game gowr` / `--game re7` / `--game re8` / `--game shf` / `--game sb` / `--game succubus` / `--game lop` / `--game nier` | Refuse files that belong to another game (default: detect from the files) |
 | `--dry-run` | Print the plan without writing anything |
 
 ## Atomic Heart
@@ -275,6 +275,43 @@ python -m tool verify "<GameDir>" --game nier
 - A `.dat` and its `.dtt` can sit in different `.cpk` files, so `--in-place` writes every new `.cpk` file first, checks them all, and replaces the originals only after all checks passed. It needs room for all the new files at once (about 12.5 GiB).
 - `verify` checks the checksums of every `.cpk` and that every `.wta` matches the DDS files in its `.wtp`; add `--quick` to skip the data checksums.
 - Run it before [`repack`](repack.md#nierautomata): `.dtt` files that `repack` has compressed are left as they are.
+
+## Baldur's Gate 3
+
+`mipdrop` works on two packages in `Data`: the Granite virtual textures in `VirtualTextures.pak` and its 19 parts (78.48 GiB, almost all world textures) and the `.dds` textures in `Textures.pak` and its 3 parts (12.01 GiB, characters, items, effects and others).
+
+```bat
+python -m tool scan "<GameDir>" --drop 1 --game bg3
+python -m tool mipdrop "<GameDir>" --drop 1 --in-place --backup "<BackupDir>\mipdrop" --game bg3
+python -m tool verify "<GameDir>" --game bg3
+```
+
+| Setting | `VirtualTextures.pak` | `Textures.pak` | Notes |
+|---|---|---|---|
+| **`--drop 1`** | **15,573 of 15,595 textures, 78.48 → about 29.1 GiB** | **7,651 of 8,413 textures, 12.01 → 4.03 GiB** | **Used by the desktop app.** Saves about 57.5 GiB. Most textures 2048 → 1024 and 1024 → 512 |
+| `--drop 2` | 78.48 → 8.87 GiB | | 2048 → 512 and 1024 → 256 for most textures |
+| `--drop 1 --min-res 1024` | 4,177 textures, 78.48 → about 43.4 GiB | | Only textures of 2048 and more lose a level |
+
+The sizes are rounded up to a power of two; many virtual textures have other sizes. `--drop 1` has been verified in game, on both packages and together with `repack`; the other settings have not been checked in game.
+
+Virtual textures:
+
+- Each tile set (`.gts`) lists, for every tile position of every mip level, either a tile or a fall-back to the tile of the level below; the game already uses these fall-backs for textures and layers that have fewer levels. `mipdrop` turns the top levels of each texture into such fall-backs and removes their tiles from the page files (`.gtp`).
+- The levels to remove are counted for each texture from its size in the tile set, so `--min-res` and `--max-res` work per texture. A tile is removed only when every texture it covers loses that level. The lowest level of each tile set is always kept, and the 22 textures of 1×1 pixel are left as they are.
+- The tiles left in a page file are packed into its pages again by the same rule the original files use; a page file whose tiles are all removed is taken out of the package and of the tile set (2,969 of them with `--drop 1`). The tile sets keep their size, and every remaining tile keeps its compressed bytes.
+- Running it again with the same backup starts from the original package. Without a backup, running `--drop 1` again changes nothing in `VirtualTextures.pak`, because the levels to remove are counted from the sizes in the tile set.
+
+`.dds` textures:
+
+- Only the textures that the game's texture resources (`TextureBank` in `Shared.pak`, `Gustav.pak`, `GustavX.pak` and `Engine.pak`) list as streamed are changed; the 301 marked as not streamed, the 275 no resource lists, cube maps, volume textures and textures with one level are left as they are. DX10 headers (BC6H, BC7 and uncompressed formats) are read too.
+- The top levels are cut from the file, and the header gets the new size, mip count and pitch; the rest of the file is kept byte for byte and compressed with LZ4 again, as the original entries are. The width and height in the texture resources are left as they are: 1,449 resources already list a different size than their `.dds` file in the original install, in both directions.
+- Without a backup, running it again removes one more level of these textures.
+
+Both packages:
+
+- Each package is written again as a whole, in parts of at most 4 GiB, so it may have fewer parts afterwards; the parts that are no longer used are moved to the backup folder (or deleted without `--backup`), and `restore` puts all the original parts back. The lookup table at the end of the package keeps its original keys.
+- The new parts are written as `*.gowshrink.tmp` next to the originals first, so the step needs free space for the whole new package (about 29 GiB for `VirtualTextures.pak` with `--drop 1`, 9 GiB with `--drop 2`), even with a backup folder on the same drive. The two packages are written one after the other.
+- `verify` checks every tile set (each fall-back points to the tile of the level below, every tile is used and its chunk exists in its page file), every page file's page table, and that every compressed entry of `Textures.pak` decompresses; add `--quick` to check only the packages' file lists.
 
 ## Batman: Arkham City
 
