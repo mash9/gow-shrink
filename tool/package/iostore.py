@@ -18,9 +18,10 @@ COPY_CHUNK = 8 << 20
 
 TYPE_EXPORT_BUNDLE = 1
 TYPE_BULK = 2
-VERSIONS = (3, 6)
+VERSIONS = (3, 5, 6)
 CHUNK_TYPES = {
     3: {'export': 2, 'bulk': 3, 'optional': 4, 'header': 10},
+    5: {'export': TYPE_EXPORT_BUNDLE, 'bulk': TYPE_BULK, 'optional': 3},
     6: {'export': TYPE_EXPORT_BUNDLE, 'bulk': TYPE_BULK, 'optional': 3},
 }
 NONE32 = 0xffffffff

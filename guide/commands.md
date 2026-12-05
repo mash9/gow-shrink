@@ -100,6 +100,13 @@ python -m tool lang "<GameDir>" --keep english --game re8
 python -m tool prune "<GameDir>" --game re8
 ```
 
+## SILENT HILL 2 Remake
+
+```bat
+python -m pip install pyooz numpy
+python -m tool mipdrop "<GameDir>" --drop 2 --in-place --game sh2
+```
+
 ## SILENT HILL f
 
 ```bat

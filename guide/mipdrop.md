@@ -1,6 +1,6 @@
 # mipdrop: remove top texture mip levels
 
-`mipdrop` removes the top mip levels of every streamed texture and rewrites the `.texpack` files together with their `.toc` (God of War games), the `.pak` files (Resident Evil games, Atomic Heart, SUCCUBUS and Lies of P) the `.utoc`/`.ucas` containers (SILENT HILL f, Stellar Blade), the `.cpk` archives (NieR:Automata), the `.tfc` texture file caches together with the `.upk` packages (Batman: Arkham City) or the `.pak` files of Baldur's Gate 3. It was called `shrink` before, and `shrink` still works as an alias.
+`mipdrop` removes the top mip levels of every streamed texture and rewrites the `.texpack` files together with their `.toc` (God of War games), the `.pak` files (Resident Evil games, Atomic Heart, SUCCUBUS and Lies of P) the `.utoc`/`.ucas` containers (SILENT HILL 2 Remake, SILENT HILL f, Stellar Blade), the `.cpk` archives (NieR:Automata), the `.tfc` texture file caches together with the `.upk` packages (Batman: Arkham City) or the `.pak` files of Baldur's Gate 3. It was called `shrink` before, and `shrink` still works as an alias.
 
 Back to the [README](../README.md).
 
@@ -38,7 +38,7 @@ python -m tool verify "<GameDir>"
 | `--in-place` | Replace the files in the game folder |
 | `--out DIR` | Write the results to another folder instead (originals untouched) |
 | `--backup DIR` | With `--in-place`, move the originals here so `restore` can put them back |
-| `--game ah` / `--game bac` / `--game bg3` / `--game gow` / `--game gowr` / `--game re7` / `--game re8` / `--game shf` / `--game sb` / `--game succubus` / `--game lop` / `--game nier` | Refuse files that belong to another game (default: detect from the files) |
+| `--game ah` / `--game bac` / `--game bg3` / `--game gow` / `--game gowr` / `--game re7` / `--game re8` / `--game sh2` / `--game shf` / `--game sb` / `--game succubus` / `--game lop` / `--game nier` | Refuse files that belong to another game (default: detect from the files) |
 | `--dry-run` | Print the plan without writing anything |
 
 ## Atomic Heart
@@ -163,6 +163,31 @@ How it works:
 - Each changed texture gets new width, height, mip count and mip offsets; the remaining mips are copied unchanged and recompressed with deflate. The rest of the pak is copied byte for byte in the original order. The entry checksums are kept: the game does not check them.
 - Only the paks that contain streaming textures are rewritten (`re_chunk_000.pak`, `patch_006` and four DLC packs). With `--backup`, the originals are moved to the backup folder and `restore` puts them back. Keep `<BackupDir>` on the same drive as the game so the 27.5 GiB `re_chunk_000.pak` is moved instead of copied; the new files need about 17 GiB of free space.
 - `verify "<GameDir>" --game re8` decompresses every entry and checks every texture layout; `--quick` checks only the pak layout.
+
+## SILENT HILL 2 Remake
+
+The textures are in `SHProto\Content\Paks\SHProto-Windows.ucas` (28.59 GiB), an Unreal Engine 5 IoStore container indexed by `SHProto-Windows.utoc`. Given the game folder, the commands work on `SHProto\Content\Paks`. Install the two extra packages first:
+
+```bat
+python -m pip install pyooz numpy
+python -m tool scan "<GameDir>" --drop 2 --game sh2
+python -m tool mipdrop "<GameDir>" --drop 2 --in-place --backup "<BackupDir>" --game sh2
+```
+
+| Setting | `.ucas` after | Saved |
+|---|---|---|
+| `--drop 1` | 11.13 GiB | 17.46 GiB |
+| **`--drop 2`** | **6.58 GiB** | **22.01 GiB** |
+
+`--drop 2` has been verified in game. It takes about 2 minutes on a 16-core PC.
+
+How it works:
+
+- 9,438 of the 9,539 streamed textures are shrunk. The top mips are cut from each texture's `.ubulk` chunk in whole 64 KiB compression blocks, so the remaining texture data is copied without recompression. Textures whose cut would not end on a block boundary keep more levels, and at least one streamed mip always remains. Textures used by the UI, and 110 textures whose top levels were already cut when the game was built, are left as they are.
+- The game uses an older package layout than SILENT HILL f: each mip carries its own bulk data header inside the texture package instead of a shared bulk data map. Each shrunk texture's package gets its mip list, size and mip offsets updated and is stored uncompressed, because `pyooz` can only decompress Oodle.
+- The `.utoc` keeps a BLAKE3 hash of every chunk, as in SILENT HILL f; the tool recomputes it for every changed chunk.
+- With `--backup`, `SHProto-Windows.utoc` and `SHProto-Windows.ucas` are moved to the backup folder and `restore` puts both back. Keep `<BackupDir>` on the same drive as the game so the 28.6 GiB `.ucas` is moved instead of copied; the new files need about 7 GiB of free space with `--drop 2`.
+- `verify "<GameDir>" --game sh2` decompresses every chunk and checks its hash; `--quick` checks only the layout.
 
 ## SILENT HILL f
 

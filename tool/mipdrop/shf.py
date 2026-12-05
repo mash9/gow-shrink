@@ -4,6 +4,7 @@ import collections
 import os
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
+from types import ModuleType
 from typing import Callable
 
 from ..package import iostore as io
@@ -18,11 +19,11 @@ class Texture:
     name: str
     package: int
     bulk: int
-    tex: zen.TexturePackage
+    tex: 'zen.TexturePackage'
     drop: int = 0
 
     @property
-    def kept_top(self) -> zen.Mip:
+    def kept_top(self) -> 'zen.Mip':
         return self.tex.mips[self.drop]
 
     @property
@@ -37,6 +38,7 @@ class Plan:
     toc: io.Toc
     textures: list[Texture]
     skipped: collections.Counter = field(default_factory=collections.Counter)
+    fmt: ModuleType = zen
 
     @property
     def changed(self) -> list[Texture]:
@@ -54,7 +56,7 @@ class Plan:
             rng = list(toc.block_range(t.bulk))
             size -= sum((toc.blocks[k].csize + a - 1) // a * a for k in rng[:self.skip_blocks(t)])
             size -= sum((toc.blocks[k].csize + a - 1) // a * a for k in toc.block_range(t.package))
-            new_len = len(t.tex.data) - zen.BULK_ENTRY.size * t.drop - sum(m.rec_len for m in t.tex.mips[:t.drop])
+            new_len = self.fmt.rebuilt_size(t.tex, t.drop)
             size += sum((min(bs, new_len - s) + a - 1) // a * a for s in range(0, new_len, bs))
         return size
 
@@ -65,7 +67,7 @@ class Plan:
         return os.path.getsize(self.ucas)
 
 
-def drop_count(tex: zen.TexturePackage, policy, block_size: int) -> int:
+def drop_count(tex, policy, block_size: int) -> int:
     streamed = tex.streamed
     mips = tex.mips
     n = policy.drop
@@ -99,19 +101,20 @@ def texture_chunks(toc: io.Toc) -> list[tuple[str, int, int]]:
     return out
 
 
-def make_plan(utoc: str, policy, ucas: str | None = None, progress: Progress | None = None) -> Plan:
+def make_plan(utoc: str, policy, ucas: str | None = None, progress: Progress | None = None,
+              fmt: ModuleType = zen) -> Plan:
     toc = io.Toc(utoc)
     ucas = ucas or ucas_of(utoc)
     if not os.path.isfile(ucas):
         raise io.IoStoreError(f'{ucas} is missing')
-    plan = Plan(utoc, ucas, toc, [])
+    plan = Plan(utoc, ucas, toc, [], fmt=fmt)
     bs = toc.header.block_size
     chunks = texture_chunks(toc)
     with io.Reader(toc, ucas) as r:
         for n, (name, pkg, bulk) in enumerate(chunks):
             try:
-                tex = zen.parse(r.read(pkg), toc.lengths[bulk])
-            except zen.ZenError as e:
+                tex = fmt.parse(r.read(pkg), toc.lengths[bulk])
+            except fmt.ZenError as e:
                 msg = str(e)
                 plan.skipped['not a texture package' if msg.endswith(' exports') else msg] += 1
                 continue
@@ -175,7 +178,7 @@ def hash_changes(plan: Plan, packages: list[bytes], workers: int | None = None,
 def write(plan: Plan, out_utoc: str, out_ucas: str, hash_progress: Progress | None = None,
           write_progress: Progress | None = None, workers: int | None = None) -> None:
     changed = plan.changed
-    packages = [zen.rebuild(t.tex, t.drop) for t in changed]
+    packages = [plan.fmt.rebuild(t.tex, t.drop) for t in changed]
     tails, hashes = hash_changes(plan, packages, workers, hash_progress)
     changes: dict[int, io.Replacement] = {}
     for t, data, ph, th in zip(changed, packages, hashes, tails):
@@ -202,7 +205,8 @@ def _worker_toc(utoc: str) -> io.Toc:
 
 
 def verify(utoc: str, ucas: str | None = None, chunks: list[int] | None = None,
-           deep: bool = False, progress: Progress | None = None, workers: int | None = None) -> list[str]:
+           deep: bool = False, progress: Progress | None = None, workers: int | None = None,
+           fmt: ModuleType = zen) -> list[str]:
     errs: list[str] = []
     ucas = ucas or ucas_of(utoc)
     try:
@@ -237,8 +241,8 @@ def verify(utoc: str, ucas: str | None = None, chunks: list[int] | None = None,
     with io.Reader(toc, ucas) as r:
         for name, pkg, bulk in texture_chunks(toc):
             try:
-                zen.parse(r.read(pkg), toc.lengths[bulk])
-            except zen.ZenError as e:
+                fmt.parse(r.read(pkg), toc.lengths[bulk])
+            except fmt.ZenError as e:
                 if pkg in strict or str(e).startswith('streamed size'):
                     errs.append(f'{name}: {e}')
             except io.IoStoreError as e:

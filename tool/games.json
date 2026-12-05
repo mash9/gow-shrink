@@ -875,6 +875,37 @@
       ]
     }
   },
+  "sh2": {
+    "title": "SILENT HILL 2 Remake",
+    "exe": "SHProto.exe",
+    "dirs": {
+      "wad": "SHProto/Content/Paks"
+    },
+    "app": {
+      "name": "SILENT HILL 2 Remake",
+      "requires": [
+        "ooz=pyooz",
+        "numpy"
+      ],
+      "install_dirs": [],
+      "steps": [
+        {
+          "id": "mipdrop",
+          "title": "Textures",
+          "text": "Removes the top two mip levels of every streamed texture (textures used by the UI are left as they are) and rewrites SHProto-Windows.ucas.",
+          "saved": "22.0 GiB",
+          "args": [
+            "mipdrop",
+            "{game_dir}",
+            "--drop",
+            "2",
+            "--in-place"
+          ],
+          "repeat_warning": "Without a backup, running it again removes two more mip levels."
+        }
+      ]
+    }
+  },
   "shf": {
     "title": "SILENT HILL f",
     "exe": "SHf.exe",

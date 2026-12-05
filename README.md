@@ -1,8 +1,8 @@
-# Game Optimization Wrench (gow-shrink)
+# Game Optimization Wizard (gow-shrink)
 
-Game Optimization Wrench reduces the install size of PC games. It lowers texture resolution, removes voice languages you do not use and recompresses game files, and each game keeps running as before.
+Game Optimization Wizard reduces the install size of PC games. It lowers texture resolution, removes voice languages you do not use and recompresses game files, and each game keeps running as before.
 
-![Game Optimization Wrench desktop app](images/app.png)
+![Game Optimization Wizard desktop app](images/app.png)
 
 ## Supported games
 
@@ -17,6 +17,7 @@ Game Optimization Wrench reduces the install size of PC games. It lowers texture
 | [NieR:Automata](guide/games.md#nierautomata) | `NieRAutomata.exe` | about 27 GB | about 14 GB | 2026-12-01 |
 | [Resident Evil 7 biohazard](guide/games.md#resident-evil-7-biohazard) | `re7.exe` | about 65 GB | about 16 GB | 2026-11-19 |
 | [Resident Evil Village](guide/games.md#resident-evil-village) | `re8.exe` | about 38 GB | about 15 GB | 2026-11-19 |
+| [SILENT HILL 2 Remake](guide/games.md#silent-hill-2-remake) | `SHProto.exe` | about 37 GB | about 13 GB | 2026-12-06 |
 | [SILENT HILL f](guide/games.md#silent-hill-f) | `SHf.exe` | about 50 GB | about 27 GB | 2026-11-16 |
 | [Stellar Blade](guide/games.md#stellar-blade) | `SB.exe` | about 65 GB | about 36 GB | 2026-11-28 |
 | [SUCCUBUS](guide/games.md#succubus) | `Succubus.exe` | about 124 GB | about 20 GB | 2026-11-30 |
@@ -64,14 +65,14 @@ Every step can also be run from Command Prompt with Python 3.11+, and the comman
 | Command | What it does | Games |
 |---|---|---|
 | [`mipdrop`](guide/mipdrop.md) | Removes the top mip levels of streamed textures | All |
-| [`lang`](guide/lang.md) | Removes voice languages you do not keep | All but SILENT HILL f (Batman: Arkham City: the voice tracks of the cutscene movies; Baldur's Gate 3: text languages) |
+| [`lang`](guide/lang.md) | Removes voice languages you do not keep | All but SILENT HILL 2 Remake and SILENT HILL f (Batman: Arkham City: the voice tracks of the cutscene movies; Baldur's Gate 3: text languages) |
 | [`lightmap`](guide/lightmap.md) | Removes the top mip levels of baked lightmaps and shadowmaps | Atomic Heart, Batman: Arkham City, SUCCUBUS |
 | [`shvol`](guide/shvol.md) | Halves the resolution of the SH lighting volumes | God of War (2018) |
 | [`prune`](guide/prune.md) | Removes pak entries replaced by later patches or copied in DLC paks, or copies of packages stored in several paks | Lies of P, Resident Evil 7, Resident Evil Village, SUCCUBUS |
 | [`repack`](guide/repack.md) | Compresses uncompressed `.pak` or `.cpk` entries, or compresses packages and texture tiles again with a stronger setting | Atomic Heart, Baldur's Gate 3, Batman: Arkham City, Lies of P, NieR:Automata, Stellar Blade, SUCCUBUS |
 | `restore` | Puts the originals back from a backup folder | All |
 
-Extra Python packages for the command line: python-lzo (Batman: Arkham City), numpy (God of War 2018, NieR:Automata, SILENT HILL f), lz4 (Baldur's Gate 3, God of War Ragnarök), zstandard (Baldur's Gate 3), pyooz (SILENT HILL f, Stellar Blade), pycryptodome (Lies of P), cricodecs (NieR:Automata `repack`). The desktop app includes them all.
+Extra Python packages for the command line: python-lzo (Batman: Arkham City), numpy (God of War 2018, NieR:Automata, SILENT HILL 2 Remake, SILENT HILL f), lz4 (Baldur's Gate 3, God of War Ragnarök), zstandard (Baldur's Gate 3), pyooz (SILENT HILL 2 Remake, SILENT HILL f, Stellar Blade), pycryptodome (Lies of P), cricodecs (NieR:Automata `repack`). The desktop app includes them all.
 
 Lies of P encrypts the index of its `.pak` files. The tool needs the AES-256 key of that index and does not ship it; enter it with **Enter key** next to **Change folder** in the desktop app, or pass it with `--key` on the command line (see [guide/commands.md](guide/commands.md#before-you-start)).
 
@@ -79,7 +80,7 @@ Lies of P encrypts the index of its `.pak` files. The tool needs the AES-256 key
 
 Copyright (C) 2026 Park Geun-young (박근영).
 
-Game Optimization Wrench (gow-shrink) is free software: you can redistribute it
+Game Optimization Wizard (gow-shrink) is free software: you can redistribute it
 and/or modify it under the terms of the GNU General Public License version 3 as
 published by the Free Software Foundation. See [LICENSE](LICENSE). It is
 distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without

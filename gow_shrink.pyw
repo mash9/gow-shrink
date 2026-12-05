@@ -1477,7 +1477,7 @@ class App:
 def setup_window(root: tk.Tk) -> None:
     global SCALE
     SCALE = max(1.0, root.winfo_fpixels('1i') / 96)
-    root.title('Game Optimization Wrench')
+    root.title('Game Optimization Wizard')
     root.geometry(f'{px(1040)}x{px(820)}')
     root.minsize(px(900), px(480))
     if os.name == 'nt':

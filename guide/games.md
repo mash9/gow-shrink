@@ -113,6 +113,14 @@ All three steps were applied to one install and the game ran normally. The `.pak
 
 The texture step took the whole game folder from about 38 GB to 20 GB. The voice step keeps English and empties the voice packs and banks of the other eight languages inside the `.pak` files (see [lang.md](lang.md#resident-evil-village)). The last step removes the old copies of resources that a later patch pak replaces.
 
+## SILENT HILL 2 Remake
+
+| Step | Saved | Status |
+|---|---|---|
+| Textures | 22.0 GiB (`SHProto-Windows.ucas` 28.59 → 6.58 GiB) | Verified in game |
+
+Its executable is `SHProto.exe`. The step was applied with the desktop app and the game runs normally; the whole game folder went from about 37 GB to 13 GB. Textures used by the UI are left as they are. The voice-over is small (about 134 MB English, 130 MB Japanese), so there is no voice step for this game.
+
 ## SILENT HILL f
 
 | Step | Saved | Status |

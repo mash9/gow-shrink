@@ -229,13 +229,16 @@ class Progress:
 
 
 
-ZEN_GAMES = ('shf', 'sb')
+ZEN_GAMES = ('shf', 'sh2', 'sb')
 
 
 def _zen_module(game: str):
     if game == 'sb':
         from .mipdrop import sb
         return sb
+    if game == 'sh2':
+        from .mipdrop import sh2
+        return sh2
     from .mipdrop import shf
     return shf
 
@@ -1992,7 +1995,7 @@ def cmd_repack(args) -> int:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m tool", description="Install size reduction tool for Atomic Heart, Baldur's Gate 3, Batman: Arkham City, "
                                              'God of War (2018), '
-                                             'God of War Ragnarok, NieR:Automata, SILENT HILL f, Stellar Blade, SUCCUBUS, '
+                                             'God of War Ragnarok, NieR:Automata, SILENT HILL 2 Remake, SILENT HILL f, Stellar Blade, SUCCUBUS, '
                                              'Resident Evil Village and '
                                              'Resident Evil 7 on PC')
     sub = ap.add_subparsers(dest='cmd', required=True)

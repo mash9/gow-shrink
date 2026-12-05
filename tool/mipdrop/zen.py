@@ -239,6 +239,10 @@ def _check(tex: TexturePackage, sx: int, sy: int, ubulk_size: int | None) -> Non
         raise ZenError(f'streamed size {off} != bulk chunk {ubulk_size}')
 
 
+def rebuilt_size(tex: TexturePackage, drop: int) -> int:
+    return len(tex.data) - BULK_ENTRY.size * drop - sum(m.rec_len for m in tex.mips[:drop])
+
+
 def rebuild(tex: TexturePackage, drop: int) -> bytes:
     if drop <= 0:
         return tex.data
