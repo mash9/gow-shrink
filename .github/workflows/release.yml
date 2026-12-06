@@ -1,12 +1,16 @@
 name: Release
 
 on:
+  push:
+    branches: [main]
+    paths: [VERSION.md]
   workflow_dispatch:
     inputs:
-      tag:
-        description: "Release tag, for example v0.2.0. Leave empty to only build and upload the exe as an artifact."
+      release:
+        description: "Create or update the release named by the first line of VERSION.md. Untick to only build and upload the exe as an artifact."
+        type: boolean
         required: false
-        default: ""
+        default: true
 
 permissions:
   contents: write
@@ -14,10 +18,19 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
-    env:
-      TAG: ${{ inputs.tag }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Read the version
+        id: version
+        shell: pwsh
+        run: |
+          $v = (Get-Content VERSION.md -TotalCount 1).Trim()
+          if ($v -notmatch '^v\d+\.\d+\.\d+$') { throw "VERSION.md: the first line must be a version like v1.2.3, got '$v'" }
+          Write-Output "Version: $v"
+          if ('${{ github.event_name }}' -eq 'push' -or '${{ inputs.release }}' -eq 'true') {
+            "tag=$v" >> $env:GITHUB_OUTPUT
+          }
 
       - uses: actions/setup-python@v5
         with:
@@ -31,6 +44,7 @@ jobs:
           python -m PyInstaller --noconfirm --clean --onefile --windowed
           --name gow-shrink
           --add-data "tool/games.json;tool"
+          --add-data "VERSION.md;."
           --collect-submodules tool
           --hidden-import ooz
           --hidden-import Crypto.Cipher.AES
@@ -53,10 +67,11 @@ jobs:
           path: dist/gow-shrink.exe
 
       - name: Create or update the release
-        if: env.TAG != ''
+        if: steps.version.outputs.tag != ''
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
         run: |
           gh release view "$env:TAG" *> $null
           if ($LASTEXITCODE -eq 0) {

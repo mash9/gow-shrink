@@ -6,38 +6,38 @@ Game Optimization Wizard reduces the install size of PC games. It lowers texture
 
 ## Supported games
 
-| Game | Executable | Install size | After all steps | Last checked | Checked version |
-|---|---|---|---|---|---|
-| [Atomic Heart](guide/games.md#atomic-heart) | `AtomicHeart.exe` | about 158 GB | about 55 GB | 2026-11-28 | `v0.4.0` |
-| [Baldur's Gate 3](guide/games.md#baldurs-gate-3) | `bg3.exe` | about 155 GB | about 90 GB | 2026-12-04 | - |
-| [Batman: Arkham City](guide/games.md#batman-arkham-city) | `BatmanAC.exe` | about 18 GB | about 14 GB | 2026-12-03 | - |
-| [God of War (2018)](guide/games.md#god-of-war-2018) | `GoW.exe` | about 65 GB | about 25 GB | 2026-11-15 | `v0.1.0` |
-| [God of War Ragnarök](guide/games.md#god-of-war-ragnarök) | `GoWR.exe` | about 176 GB | about 70 GB | 2026-11-15 | `v0.1.0` |
-| [Indiana Jones and the Great Circle](guide/games.md#indiana-jones-and-the-great-circle) | `TheGreatCircle.exe` | about 94 GB | about 54 GB | 2026-12-06 | - |
-| [Lies of P](guide/games.md#lies-of-p) | `LOP.exe` | about 61 GB | about 28 GB | 2026-12-01 | `v0.5.10` |
-| [NieR:Automata](guide/games.md#nierautomata) | `NieRAutomata.exe` | about 27 GB | about 14 GB | 2026-12-01 | `v0.5.10` |
-| [Resident Evil 7 biohazard](guide/games.md#resident-evil-7-biohazard) | `re7.exe` | about 65 GB | about 16 GB | 2026-11-19 | `v0.2.0` |
-| [Resident Evil Village](guide/games.md#resident-evil-village) | `re8.exe` | about 38 GB | about 15 GB | 2026-11-19 | `v0.2.0` |
-| [SILENT HILL 2 Remake](guide/games.md#silent-hill-2-remake) | `SHProto.exe` | about 37 GB | about 13 GB | 2026-12-06 | - |
-| [SILENT HILL f](guide/games.md#silent-hill-f) | `SHf.exe` | about 50 GB | about 27 GB | 2026-11-16 | `v0.2.0` |
-| [Stellar Blade](guide/games.md#stellar-blade) | `SB.exe` | about 65 GB | about 36 GB | 2026-11-28 | `v0.4.0` |
-| [SUCCUBUS](guide/games.md#succubus) | `Succubus.exe` | about 124 GB | about 20 GB | 2026-11-30 | `v0.4.5` |
+| Game | Install size | After all steps | Last checked | Checked version |
+|---|---|---|---|---|
+| [Atomic Heart](guide/games.md#atomic-heart) | about 158 GB | about 55 GB | 2026-11-28 | `v0.4.0` |
+| [Baldur's Gate 3](guide/games.md#baldurs-gate-3) | about 155 GB | about 90 GB | 2026-12-04 | `v0.5.14` |
+| [Batman: Arkham City](guide/games.md#batman-arkham-city) | about 18 GB | about 14 GB | 2026-12-03 | `v0.5.14` |
+| [God of War (2018)](guide/games.md#god-of-war-2018) | about 65 GB | about 25 GB | 2026-11-15 | `v0.1.0` |
+| [God of War Ragnarök](guide/games.md#god-of-war-ragnarök) | about 176 GB | about 70 GB | 2026-11-15 | `v0.1.0` |
+| [Indiana Jones and the Great Circle](guide/games.md#indiana-jones-and-the-great-circle) | about 94 GB | about 54 GB | 2026-12-06 | `v0.5.14` |
+| [Lies of P](guide/games.md#lies-of-p) | about 61 GB | about 28 GB | 2026-12-01 | `v0.5.10` |
+| [NieR:Automata](guide/games.md#nierautomata) | about 27 GB | about 14 GB | 2026-12-01 | `v0.5.10` |
+| [Resident Evil 7 biohazard](guide/games.md#resident-evil-7-biohazard) | about 65 GB | about 16 GB | 2026-11-19 | `v0.2.0` |
+| [Resident Evil Village](guide/games.md#resident-evil-village) | about 38 GB | about 15 GB | 2026-11-19 | `v0.2.0` |
+| [SILENT HILL 2 Remake](guide/games.md#silent-hill-2-remake) | about 37 GB | about 13 GB | 2026-12-06 | `v0.5.14` |
+| [SILENT HILL f](guide/games.md#silent-hill-f) | about 50 GB | about 27 GB | 2026-11-16 | `v0.2.0` |
+| [Stellar Blade](guide/games.md#stellar-blade) | about 65 GB | about 36 GB | 2026-11-28 | `v0.4.0` |
+| [SUCCUBUS](guide/games.md#succubus) | about 124 GB | about 20 GB | 2026-11-30 | `v0.4.5` |
 
 The steps of each game, what they save and how they were checked are in [guide/games.md](guide/games.md).
 
 ### Unsupported games
 
-| Game | Executable | Reason | Last checked |
-|---|---|---|---|
-| Black Myth: Wukong | `b1.exe` | The game checks the RSA signature in the `.sig` file next to each `.pak` and does not start when a signature is missing or does not match, so it rejects any pak the tool rewrites. | 2026-11-29 |
-| PRAGMATA | `PRAGMATA.exe` | Same as Resident Evil Requiem: the game verifies a signature on its `.pak` files, so it rejects any pak the tool rewrites. | 2026-11-29 |
-| Resident Evil Requiem | `re9.exe` | The game verifies a signature on its `.pak` files, so it rejects any pak the tool rewrites. (RE7 and RE8 have no such check and are supported.) | 2026-11-29 |
+| Game | Reason | Last checked |
+|---|---|---|
+| Black Myth: Wukong | The game checks the RSA signature in the `.sig` file next to each `.pak` and does not start when a signature is missing or does not match, so it rejects any pak the tool rewrites. | 2026-11-29 |
+| PRAGMATA | Same as Resident Evil Requiem: the game verifies a signature on its `.pak` files, so it rejects any pak the tool rewrites. | 2026-11-29 |
+| Resident Evil Requiem | The game verifies a signature on its `.pak` files, so it rejects any pak the tool rewrites. (RE7 and RE8 have no such check and are supported.) | 2026-11-29 |
 
 ## Using the desktop app
 
 1. Download `gow-shrink.exe` from the [Releases](https://github.com/mash9/gow-shrink/releases) page and double-click it. It needs no Python and already includes every extra package.
 2. Pick the game in the list on the left; type in the search box above the list to filter it.
-3. Press **Change folder** and select the folder that contains the game's executable (see the table above). The dot next to the game turns green when the folder is found.
+3. Press **Change folder** and select the folder that contains the game's executable. The dot next to the game turns green when the folder is found.
 4. Decide whether to keep the original files (see below).
 5. Press **Run** on the first step and confirm. The progress bar shows how far the step is; the output at the bottom shows the details.
 6. Start the game and check it before you run the next step. Run the steps from top to bottom.
