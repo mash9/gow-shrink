@@ -1,6 +1,6 @@
 # prune: remove replaced patch data
 
-`prune` removes the entries that a later patch pak replaces from `re_chunk_000.pak` and its `re_chunk_000.pak.patch_*.pak` updates. With `--dlc`, it also removes the entries of the DLC paks that are byte-identical copies of entries in the main paks. It works on Resident Evil 7 biohazard and Resident Evil Village. On SUCCUBUS and Lies of P it removes the copies of packages that several `.pak` files hold ([SUCCUBUS](#succubus-copies-in-several-paks), [Lies of P](#lies-of-p-copies-in-several-paks)).
+`prune` removes the entries that a later patch pak replaces from `re_chunk_000.pak` and its `re_chunk_000.pak.patch_*.pak` updates. With `--dlc`, it also removes the entries of the DLC paks that are byte-identical copies of entries in the main paks. It works on Resident Evil 7 biohazard and Resident Evil Village. On SUCCUBUS and Lies of P it removes the copies of packages that several `.pak` files hold ([SUCCUBUS](#succubus-copies-in-several-paks), [Lies of P](#lies-of-p-copies-in-several-paks)). On Indiana Jones and the Great Circle it empties the `.resources` entries that a later `_patchN` file replaces ([Indiana Jones](#indiana-jones-and-the-great-circle-replaced-resources)).
 
 Back to the [README](../README.md).
 
@@ -123,6 +123,19 @@ python -m tool prune "<GameDir>" --backup "<BackupDir>\prune" --game lop
 ```
 
 The `.pak` index is encrypted; `prune` needs the AES-256 key of the index (see [commands.md](commands.md#before-you-start)) and writes the new index with the same key. The original chunk 2 paks also hold about 2.5 GiB of space that no entry uses, which the rewrite drops, so the paks went from 57.1 GiB to 49.6 GiB (7.6 GiB). Verified in game as the first step, followed by `mipdrop --drop 1`.
+## Indiana Jones and the Great Circle: replaced resources
+
+Each level has a `.resources` file (`base\game\relic\...\<level>_pc.resources`, and `base\gameresources_pc.resources` and others for the whole game) and may have `<level>_patch1_pc.resources`, `_patch2` and so on. A resource with the same type, name and variation in a later patch file replaces the one in the earlier files. One file can hold several resources with the same name and a different variation (for example a shader built for several GPU features); those are all used and are never touched. `prune` empties the replaced entries: each stays in the table with no data, and the data after it moves up, keeping the 16-byte and 4096-byte alignment of the original. The names stay as they were, and the patch files are not changed. The game checks two FarmHash64 values in the header (one over the header, one over the tables) and refuses a file whose tables changed without them, so both are computed again.
+
+```bat
+python -m tool prune "<GameDir>" --game indy --dry-run
+python -m tool prune "<GameDir>" --backup "<BackupDir>\prune" --game indy
+```
+
+- 10,374 entries in 25 `.resources` files, 0.68 GiB. Verified in game, after `mipdrop` and `lang`. An earlier version compared only the type and name, also emptied the other variations in the same file, and the game stopped when it loaded a shader (`Get entry of renderprogresource:... from gamerenderprogs_pc.resources failed`); if you ran that version, run `prune` again with the same `--backup`.
+- Each new file is written next to the original as `*.gowshrink.tmp` and checked (the tables outside the changed entries, every entry's size and position, and a CRC of all copied data) before any original is replaced. It needs room for all the new files at once (about 11 GiB).
+- `lang` changes the same files (it empties the lip sync of removed voice languages). Run `lang` first and `prune` after it, and restore `prune` first. With the same `--backup`, `prune` starts again from its backed-up files.
+
 ## Order with the other steps
 
 `mipdrop`, `lang` and `prune` all rewrite the same paks. Use a separate backup folder for each step, run `prune` last, and restore in reverse order (`prune`, then `lang`, then `mipdrop`). Running `mipdrop` or `lang` again with their own backup rebuilds the paks from the originals and brings the replaced entries back; run `prune` again afterwards.

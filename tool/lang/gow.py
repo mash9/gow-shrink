@@ -19,11 +19,13 @@ class LangConfig:
     items: tuple[str, ...]
     voices: dict[int, str] = field(default_factory=dict)
     allow_none: bool = False
+    folders: dict[str, str] = field(default_factory=dict)
 
     @classmethod
     def from_json(cls, raw: dict) -> 'LangConfig':
         return cls(raw.get('table', ''), tuple(raw['items']),
-                   {int(k): v for k, v in raw.get('voices', {}).items()}, bool(raw.get('allow_none')))
+                   {int(k): v for k, v in raw.get('voices', {}).items()}, bool(raw.get('allow_none')),
+                   dict(raw.get('folders', {})))
 
 
 @dataclass
@@ -78,9 +80,9 @@ def installed_languages(exec_dir: str, cfg: LangConfig) -> dict[str, list[tuple[
     out: dict[str, list[tuple[str, int]]] = {}
     for name in sorted(set(cfg.voices.values())):
         for item in cfg.items:
-            path = os.path.join(exec_dir, _native(item.replace('{lang}', name)))
-            if os.path.exists(path):
-                out.setdefault(name, []).append((path, path_size(path)))
+            path = os.path.join(exec_dir, _native(item.replace('{lang}', cfg.folders.get(name, name))))
+            for p in sorted(glob.glob(path)) if '*' in item else [path] if os.path.exists(path) else []:
+                out.setdefault(name, []).append((p, path_size(p)))
     return out
 
 

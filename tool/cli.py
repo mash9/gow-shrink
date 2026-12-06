@@ -104,6 +104,9 @@ DEDUP_GAMES = ('succubus', 'lop')
 PAK_GAMES = ('bmw',)
 CPK_GAMES = ('nier',)
 UPK_GAMES = ('bac',)
+ARC_GAMES = ('re6',)
+STREAMDB_GAMES = ('indy',)
+IDCL_GAMES = ('indy',)
 LSPK_GAMES = ('bg3',)
 KEY_GAMES = load_key_names()
 TEXTURE_GAMES = tuple(g for g in GAME_INFO if g not in REPACK_GAMES + PAK_GAMES)
@@ -671,6 +674,12 @@ def _mipdrop_re8(args) -> int:
 
 
 def cmd_scan(args) -> int:
+    if args.game in STREAMDB_GAMES:
+        from .commands import streamdb as streamdb_cmd
+        return streamdb_cmd.scan(args)
+    if args.game in ARC_GAMES:
+        from .commands import mtarc as arc_cmd
+        return arc_cmd.scan(args)
     if args.game in CPK_GAMES:
         from .commands import cpk as cpk_cmd
         return cpk_cmd.scan(args)
@@ -710,6 +719,12 @@ def cmd_scan(args) -> int:
 
 
 def cmd_verify(args) -> int:
+    if args.game in STREAMDB_GAMES:
+        from .commands import streamdb as streamdb_cmd
+        return streamdb_cmd.verify(args)
+    if args.game in ARC_GAMES:
+        from .commands import mtarc as arc_cmd
+        return arc_cmd.verify(args)
     if args.game in CPK_GAMES:
         from .commands import cpk as cpk_cmd
         return cpk_cmd.verify(args)
@@ -1181,6 +1196,12 @@ def cmd_lightmap(args) -> int:
 
 
 def cmd_mipdrop(args) -> int:
+    if args.game in STREAMDB_GAMES:
+        from .commands import streamdb as streamdb_cmd
+        return streamdb_cmd.mipdrop(args)
+    if args.game in ARC_GAMES:
+        from .commands import mtarc as arc_cmd
+        return arc_cmd.mipdrop(args)
     if args.game in CPK_GAMES:
         from .commands import cpk as cpk_cmd
         return cpk_cmd.mipdrop(args)
@@ -1446,6 +1467,9 @@ def _prune_ue4(args) -> int:
 def cmd_prune(args) -> int:
     if args.game in DEDUP_GAMES:
         return _prune_ue4(args)
+    if args.game in IDCL_GAMES:
+        from .commands import idcl as idcl_cmd
+        return idcl_cmd.prune(args)
     from .package import kpka
     from .prune import re8 as prune_re8
     _, context = _re8_targets([args.dir], args.game)
@@ -1842,6 +1866,16 @@ def cmd_lang(args) -> int:
         return _lang_ah(args)
     if args.game in KPKA_GAMES:
         return _lang_re8(args)
+    if args.game in IDCL_GAMES:
+        from .commands import idcl as idcl_cmd
+        r = _lang_folders(args)
+        if r or not args.keep:
+            return r
+        return idcl_cmd.lipsync(args, {k.lower() for k in args.keep})
+    return _lang_folders(args)
+
+
+def _lang_folders(args) -> int:
     lang = lang_mod
     cfg = GAME_INFO[args.game].lang
     exec_dir = args.exec_dir
@@ -1875,7 +1909,8 @@ def cmd_lang(args) -> int:
                     v = '?'
                 print(f'  {t.code:8} {t.name:14} -> {v}')
         print()
-        print('choose what to keep with --keep <voice language> or --keep-for <text language code>'
+        print('choose what to keep with --keep <voice language>'
+              + (' or --keep-for <text language code>' if table else '')
               + (f', or remove every voice language with --keep {lang.KEEP_NONE}' if cfg.allow_none else ''))
         return 0
 
@@ -1996,8 +2031,8 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m tool", description="Install size reduction tool for Atomic Heart, Baldur's Gate 3, Batman: Arkham City, "
                                              'God of War (2018), '
                                              'God of War Ragnarok, NieR:Automata, SILENT HILL 2 Remake, SILENT HILL f, Stellar Blade, SUCCUBUS, '
-                                             'Resident Evil Village and '
-                                             'Resident Evil 7 on PC')
+                                             'Resident Evil Village, Resident Evil 7, '
+                                             'Resident Evil 6 and Indiana Jones and the Great Circle on PC')
     sub = ap.add_subparsers(dest='cmd', required=True)
 
     p = sub.add_parser('scan', help='report estimated sizes after removal')
@@ -2056,6 +2091,7 @@ def main(argv: list[str] | None = None) -> int:
     p.set_defaults(func=cmd_lang)
 
     p = sub.add_parser('prune', help='(re7/re8) remove pak entries that a later patch pak replaces; '
+                                     '(indy) empty .resources entries that a later patch file replaces; '
                                      '(succubus) remove the copies of packages stored in several .pak files')
     p.add_argument('dir', help='game folder')
     p.add_argument('--backup', metavar='DIR',
@@ -2063,7 +2099,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument('--dlc', action='store_true',
                    help='also remove entries of the dlc paks that are byte-identical to the main paks')
     p.add_argument('--dry-run', action='store_true', help='print the plan without writing anything')
-    add_game_arg(p, KPKA_GAMES + DEDUP_GAMES)
+    add_game_arg(p, KPKA_GAMES + DEDUP_GAMES + IDCL_GAMES)
     p.set_defaults(func=cmd_prune)
 
     p = sub.add_parser('lightmap', help='(ah, bac, succubus) remove top mip levels of the baked lightmap and shadowmap textures')

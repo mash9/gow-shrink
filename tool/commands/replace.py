@@ -7,7 +7,8 @@ from .. import cli as base
 TMP = '.gowshrink.tmp'
 
 
-def check_room(targets: list[str], after: dict[str, int], args, out_dir: str | None) -> dict[str, int]:
+def check_room(targets: list[str], after: dict[str, int], args, out_dir: str | None,
+               name=os.path.basename) -> dict[str, int]:
     sizes = {t: os.path.getsize(t) for t in targets if os.path.exists(t)}
     if out_dir:
         base._check_free(out_dir, sum(after.values()))
@@ -16,15 +17,17 @@ def check_room(targets: list[str], after: dict[str, int], args, out_dir: str | N
     base._check_free(folder, sum(after.values()))
     if args.backup:
         fresh = sum(sizes.get(t, 0) for t in targets
-                    if not os.path.exists(os.path.join(args.backup, os.path.basename(t))))
+                    if not os.path.exists(os.path.join(args.backup, name(t))))
         if fresh and os.stat(base._volume_dir(args.backup)).st_dev != os.stat(folder).st_dev:
             base._check_free(args.backup, fresh)
     return sizes
 
 
 class Run:
-    def __init__(self, args, folder: str, targets: list[str], after: dict[str, int], record: dict):
+    def __init__(self, args, folder: str, targets: list[str], after: dict[str, int], record: dict,
+                 root: str | None = None):
         self.args = args
+        self.root = root
         self.out_dir = getattr(args, 'out', None)
         if self.out_dir:
             os.makedirs(self.out_dir, exist_ok=True)
@@ -33,13 +36,22 @@ class Run:
         if args.backup:
             os.makedirs(args.backup, exist_ok=True)
         self.targets = targets
-        self.sizes = check_room(targets, after, args, self.out_dir)
+        self.sizes = check_room(targets, after, args, self.out_dir, self.name)
         if not self.out_dir:
             base.check_not_in_use(targets)
         self.manifest = base._backup_manifest(args, not self.out_dir)
         self.record = record
-        self.outs = {t: os.path.join(self.out_dir, os.path.basename(t)) if self.out_dir else t + TMP
+        self.outs = {t: os.path.join(self.out_dir, self.name(t)) if self.out_dir else t + TMP
                      for t in targets}
+        if self.out_dir:
+            for o in self.outs.values():
+                os.makedirs(os.path.dirname(o), exist_ok=True)
+
+    def name(self, t: str) -> str:
+        return os.path.relpath(t, self.root) if self.root else os.path.basename(t)
+
+    def target_dir(self, t: str) -> str:
+        return self.root or os.path.dirname(t)
 
     def discard(self, only: list[str] | None = None) -> None:
         if self.out_dir and only is None:
@@ -84,10 +96,11 @@ class Run:
         return 0
 
     def _keep_original(self, t: str) -> dict | None:
-        name = os.path.basename(t)
+        name = self.name(t)
         bpath = os.path.join(self.args.backup, name)
-        info = {'target_dir': os.path.dirname(t), 'size': self.sizes.get(t, 0)}
+        info = {'target_dir': self.target_dir(t), 'size': self.sizes.get(t, 0)}
         if not os.path.exists(bpath) and os.path.exists(t):
+            os.makedirs(os.path.dirname(bpath), exist_ok=True)
             base._move(t, bpath)
             self.manifest['files'][name] = info
             return info
@@ -101,13 +114,13 @@ class Run:
         info = self._keep_original(t)
         os.replace(out, t)
         if info is not None:
-            self.manifest['files'].setdefault(os.path.basename(t), info).update(self.record)
+            self.manifest['files'].setdefault(self.name(t), info).update(self.record)
         base._save_manifest(self.args.backup, self.manifest)
 
     def _remove_one(self, t: str) -> None:
         if not os.path.exists(t):
             return
-        name = os.path.basename(t)
+        name = self.name(t)
         if self.args.backup and not os.path.exists(os.path.join(self.args.backup, name)):
             info = self._keep_original(t)
             self.manifest['files'].setdefault(name, info).update(self.record)

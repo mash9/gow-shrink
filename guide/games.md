@@ -83,6 +83,22 @@ All three steps were applied to one install and the game was played through with
 
 If the screen stays black after these steps, quit the game completely, end any `GoWR.exe` process that is still running (for example in Task Manager), and start the game again; it then shows normally. This appears to be a problem of the game itself rather than of the changed files. The voice step keeps English.
 
+## Indiana Jones and the Great Circle
+
+| Step | Saved | Status |
+|---|---|---|
+| Textures | 30.6 GiB with one level, 38.5 GiB with two (23 `.streamdb` files 50.69 → 20.12 or 12.17 GiB) | Verified in game (one and two levels) |
+| Voice languages | 5.9 GiB (8 languages besides English: voice 2.33 GiB, lip sync 3.56 GiB) | Verified in game |
+| Replaced patch data | 0.68 GiB (10,374 entries in 25 `.resources` files) | Verified in game |
+
+The game runs on id Tech; its executable is `TheGreatCircle.exe` and its data is in `base`. The mip levels of the streamed textures are stored as separate chunks in the `base\*.streamdb` files; the texture headers in the `.resources` files only list each level with the id of its chunk.
+
+- **Textures** removes the chunks of the top one or two mip levels of 33,664 streamed textures; the app lets you choose. One level (the default) takes most of them 2048 → 1024 and 1024 → 512; two levels take them 2048 → 512 and 1024 → 256 and look noticeably softer. None goes below 256 pixels, and textures of 256 pixels or less are left as they are. The chunks are removed from the `.streamdb` files and leaves the `.resources` files as they are. The game already handles missing top levels this way: the high-quality texture pack is an optional download whose `*_hq.streamdb` files hold the top levels of many textures, and without it the game uses the next level that is present. UI textures (`textures/guis`, `generated/swf`), cube maps and textures with only one streamed level are left as they are (every texture keeps at least one streamed level) (see [mipdrop.md](mipdrop.md#indiana-jones-and-the-great-circle)). Nothing is encoded again. The step needs free space for all the new `.streamdb` files at once, about 20 GiB.
+- **Voice languages** keeps English and the languages you tick and removes the dialogue packs of the others, one folder per language in `base\sound\externalsources\pc`, and empties their lip-sync animations in the `.resources` files of the levels (see [lang.md](lang.md#indiana-jones-and-the-great-circle)). The game's own package list marks the voice folders by language, as it does for the optional language downloads.
+- **Replaced patch data** empties the entries of a level's `.resources` file that one of its `_patchN` files holds again under the same type, name and variation; the game uses the copy in the newest patch file. The entries stay in the file with no data and the rest of the data moves up; the two header hashes the game checks are computed again (see [prune.md](prune.md#indiana-jones-and-the-great-circle-replaced-resources)). Run it after **Voice languages**.
+
+The sound is Wwise (`.pack`, `.bnk`) and the movies are Bink 2, so they are not encoded again.
+
 ## NieR:Automata
 
 | Step | Saved | Status |
@@ -92,6 +108,20 @@ If the screen stays black after these steps, quit the game completely, end any `
 | Compress .cpk files | 5.06 GiB after Textures (11.68 → 6.62 GiB) | Verified in game |
 
 The game keeps its models and world in 24 CRI `.cpk` archives. The texture step removes the top mip level of 14,138 model and world textures and leaves the textures of the UI, fonts and map icons as they are; no texture goes below 256 pixels (see [mipdrop.md](mipdrop.md#nierautomata)). The voice step keeps the voice languages you tick, English by default; set the game's voice language to one you keep. With nothing ticked, it removes both and the game has no voice-over. The last step compresses the `.dtt` files with the models and textures, which the game stores uncompressed, with the CRILAYLA compression it already uses for its `.dat` files (see [repack.md](repack.md#nierautomata)); run it after Textures. The cutscene videos (5.3 GiB) and the sound are not encoded again. With all three steps the `.cpk` files went from 20.0 GiB to 6.8 GiB and the whole install to 13.4 GiB.
+
+## Resident Evil 6
+
+| Step | Saved | Status |
+|---|---|---|
+| Textures | 4.29 GiB (2,043 `.arc` files 9.23 → 4.94 GiB) | Not checked in game yet |
+| Voice languages | 3.07 GiB (French, German, Italian and Spanish) | Not checked in game yet |
+
+The game runs on MT Framework; its executable is `BH6.exe`. Its textures are inside the `.arc` archives of `nativePC\arc\DX9` and `nativePC_dlc\arc\DX9`.
+
+- **Textures** removes the top mip level of the character, stage, cutscene, figure and effect textures and compresses them again with zlib, as the game does; UI textures are left as they are (see [mipdrop.md](mipdrop.md#resident-evil-6)).
+- **Voice languages** keeps English and the languages you tick and removes the voices of the others: cutscenes, radio calls, scripted scenes and character voices (see [lang.md](lang.md#resident-evil-6)).
+
+The sound is Ogg Vorbis and ADPCM and the movies are WMV, so they are not encoded again. The resources are already compressed with zlib, and compressing them again at the strongest zlib level saves less than 1 %, so there is no recompression step.
 
 ## Resident Evil 7 biohazard
 

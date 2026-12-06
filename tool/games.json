@@ -21,6 +21,8 @@
             "{game_dir}",
             "--drop",
             "1",
+            "--min-res",
+            "256",
             "--in-place"
           ],
           "repeat_warning": "Without a backup, running it again removes one more mip level."
@@ -88,6 +90,8 @@
             "{game_dir}",
             "--drop",
             "1",
+            "--min-res",
+            "256",
             "--in-place"
           ],
           "repeat_warning": "Without a backup, running it again removes one more mip level."
@@ -187,6 +191,8 @@
             "{game_dir}",
             "--drop",
             "1",
+            "--min-res",
+            "256",
             "--in-place"
           ],
           "repeat_warning": "Without a backup, running it again removes one more mip level of the textures in Textures.pak."
@@ -330,6 +336,8 @@
             "{game_dir}",
             "--drop",
             "2",
+            "--min-res",
+            "256",
             "--in-place"
           ],
           "repeat_warning": "Without a backup, running it again removes two more mip levels."
@@ -381,6 +389,8 @@
             "{game_dir}",
             "--drop",
             "2",
+            "--min-res",
+            "256",
             "--in-place"
           ],
           "repeat_warning": "Running it again removes two more mip levels."
@@ -461,6 +471,8 @@
             "{game_dir}",
             "--drop",
             "2",
+            "--min-res",
+            "256",
             "--in-place"
           ],
           "repeat_warning": "Running it again removes two more mip levels."
@@ -475,6 +487,157 @@
             "{game_dir}",
             "--keep",
             "english"
+          ]
+        }
+      ]
+    }
+  },
+  "indy": {
+    "title": "Indiana Jones and the Great Circle",
+    "exe": "TheGreatCircle.exe",
+    "dirs": {
+      "exec": "base"
+    },
+    "lang": {
+      "items": [
+        "sound/externalsources/pc/{lang}"
+      ],
+      "voices": {
+        "0": "english",
+        "1": "french",
+        "2": "italian",
+        "3": "german",
+        "4": "spanish(spain)",
+        "5": "polish",
+        "6": "japanese",
+        "7": "spanish(mexico)",
+        "8": "portuguese(brazil)"
+      },
+      "folders": {
+        "english": "en_us",
+        "french": "fr_fr",
+        "italian": "it_it",
+        "german": "de_de",
+        "spanish(spain)": "es_es",
+        "polish": "pl_pl",
+        "japanese": "ja_jp",
+        "spanish(mexico)": "es_mx",
+        "portuguese(brazil)": "pt_br"
+      }
+    },
+    "app": {
+      "name": "Indiana Jones and the Great Circle",
+      "requires": [
+        "ooz=pyooz",
+        "numpy"
+      ],
+      "install_dirs": [],
+      "steps": [
+        {
+          "id": "mipdrop",
+          "title": "Textures",
+          "text": "Removes the top mip levels of every streamed texture from the .streamdb files (UI textures are left as they are, and none goes below 256 pixels). The game then uses the next level, as it does when the high-quality texture pack is not installed. One level keeps the textures sharper; two levels save more.",
+          "saved": "30.6 GiB",
+          "args": [
+            "mipdrop",
+            "{game_dir}",
+            "{choices}",
+            "--min-res",
+            "256",
+            "--in-place"
+          ],
+          "repeat_warning": "Without a backup, running it again removes more mip levels.",
+          "choices": {
+            "arg": "--drop",
+            "single": true,
+            "default": [
+              "1"
+            ],
+            "options": [
+              [
+                "1",
+                "One level (sharper)",
+                30.6
+              ],
+              [
+                "2",
+                "Two levels (smaller)",
+                38.5
+              ]
+            ]
+          }
+        },
+        {
+          "id": "lang",
+          "title": "Voice languages",
+          "text": "Keeps English and the languages you tick and removes the other voice languages' dialogue packs and their lip sync data in the .resources files. Keep the voice language the game is set to.",
+          "saved": "5.9 GiB",
+          "args": [
+            "lang",
+            "{game_dir}",
+            "{choices}"
+          ],
+          "choices": {
+            "arg": "--keep",
+            "always": [
+              [
+                "english",
+                "English"
+              ]
+            ],
+            "default": [],
+            "options": [
+              [
+                "french",
+                "French",
+                0.73
+              ],
+              [
+                "italian",
+                "Italian",
+                0.74
+              ],
+              [
+                "german",
+                "German",
+                0.73
+              ],
+              [
+                "spanish(spain)",
+                "Spanish (Spain)",
+                0.74
+              ],
+              [
+                "polish",
+                "Polish",
+                0.73
+              ],
+              [
+                "japanese",
+                "Japanese",
+                0.73
+              ],
+              [
+                "spanish(mexico)",
+                "Spanish (Mexico)",
+                0.74
+              ],
+              [
+                "portuguese(brazil)",
+                "Portuguese (Brazil)",
+                0.73
+              ]
+            ]
+          }
+        },
+        {
+          "id": "prune",
+          "title": "Replaced patch data",
+          "text": "Empties the entries of the .resources files that a later _patch file of the same level replaces. The game reads the patch copy, so the old data is never used.",
+          "saved": "0.68 GiB",
+          "args": [
+            "prune",
+            "{game_dir}"
           ]
         }
       ]
@@ -521,6 +684,8 @@
             "{game_dir}",
             "--drop",
             "1",
+            "--min-res",
+            "256",
             "--in-place"
           ],
           "repeat_warning": "Without a backup, running it again removes one more mip level."
@@ -644,6 +809,8 @@
             "{game_dir}",
             "--drop",
             "2",
+            "--min-res",
+            "256",
             "--in-place"
           ]
         },
@@ -723,6 +890,103 @@
       ]
     }
   },
+  "re6": {
+    "title": "Resident Evil 6",
+    "exe": "BH6.exe",
+    "hide": true,
+    "dirs": {
+      "exec": "nativePC"
+    },
+    "lang": {
+      "items": [
+        "sound/ev/se/{lang}",
+        "sound/se/demo/source/{lang}",
+        "sound/se/radio/source/{lang}",
+        "sound/se/*/*/*_{lang}.spc",
+        "sound/se/*/*_{lang}.spc"
+      ],
+      "voices": {
+        "0": "english",
+        "1": "french",
+        "2": "german",
+        "3": "italian",
+        "4": "spanish"
+      },
+      "folders": {
+        "english": "eng",
+        "french": "fre",
+        "german": "ger",
+        "italian": "ita",
+        "spanish": "spa"
+      }
+    },
+    "app": {
+      "name": "Resident Evil 6",
+      "requires": [],
+      "install_dirs": [],
+      "steps": [
+        {
+          "id": "mipdrop",
+          "title": "Textures",
+          "text": "Removes the top mip level of the character, stage, cutscene and effect textures in the .arc files (UI textures and textures with a single level are left as they are) and compresses them again with zlib, as the game does.",
+          "saved": "4.29 GiB",
+          "args": [
+            "mipdrop",
+            "{game_dir}",
+            "--drop",
+            "1",
+            "--min-res",
+            "256",
+            "--in-place"
+          ],
+          "repeat_warning": "Without a backup, running it again removes one more mip level."
+        },
+        {
+          "id": "lang",
+          "title": "Voice languages",
+          "text": "Keeps English and the languages you tick and removes the other voice languages of the cutscenes, radio calls and character voices. Keep the voice language the game is set to.",
+          "saved": "3.07 GiB",
+          "args": [
+            "lang",
+            "{game_dir}",
+            "{choices}"
+          ],
+          "choices": {
+            "arg": "--keep",
+            "always": [
+              [
+                "english",
+                "English"
+              ]
+            ],
+            "default": [],
+            "options": [
+              [
+                "french",
+                "French",
+                0.76
+              ],
+              [
+                "german",
+                "German",
+                0.77
+              ],
+              [
+                "italian",
+                "Italian",
+                0.77
+              ],
+              [
+                "spanish",
+                "Spanish",
+                0.77
+              ]
+            ]
+          }
+        }
+      ]
+    }
+  },
   "re7": {
     "title": "Resident Evil 7 biohazard",
     "exe": "re7.exe",
@@ -742,6 +1006,8 @@
             "{game_dir}",
             "--drop",
             "2",
+            "--min-res",
+            "256",
             "--in-place"
           ]
         },
@@ -790,6 +1056,8 @@
             "{game_dir}",
             "--drop",
             "2",
+            "--min-res",
+            "256",
             "--in-place"
           ]
         },
@@ -847,6 +1115,8 @@
             "{game_dir}",
             "--drop",
             "2",
+            "--min-res",
+            "256",
             "--in-place"
           ]
         },
@@ -899,6 +1169,8 @@
             "{game_dir}",
             "--drop",
             "2",
+            "--min-res",
+            "256",
             "--in-place"
           ],
           "repeat_warning": "Without a backup, running it again removes two more mip levels."
@@ -930,6 +1202,8 @@
             "{game_dir}",
             "--drop",
             "2",
+            "--min-res",
+            "256",
             "--in-place"
           ],
           "repeat_warning": "Without a backup, running it again removes two more mip levels."
@@ -961,6 +1235,8 @@
             "{game_dir}",
             "--drop",
             "1",
+            "--min-res",
+            "256",
             "--in-place"
           ],
           "repeat_warning": "Without a backup, running it again removes one more mip level."
@@ -1075,6 +1351,8 @@
             "{game_dir}",
             "--drop",
             "1",
+            "--min-res",
+            "256",
             "--in-place"
           ],
           "repeat_warning": "Without a backup, running it again removes one more mip level."

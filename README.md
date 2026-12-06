@@ -6,21 +6,22 @@ Game Optimization Wizard reduces the install size of PC games. It lowers texture
 
 ## Supported games
 
-| Game | Executable | Install size | After all steps | Last checked |
-|---|---|---|---|---|
-| [Atomic Heart](guide/games.md#atomic-heart) | `AtomicHeart.exe` | about 158 GB | about 55 GB | 2026-11-28 |
-| [Baldur's Gate 3](guide/games.md#baldurs-gate-3) | `bg3.exe` | about 155 GB | about 90 GB | 2026-12-04 |
-| [Batman: Arkham City](guide/games.md#batman-arkham-city) | `BatmanAC.exe` | about 18 GB | about 14 GB | 2026-12-03 |
-| [God of War (2018)](guide/games.md#god-of-war-2018) | `GoW.exe` | about 65 GB | about 25 GB | 2026-11-15 |
-| [God of War Ragnarök](guide/games.md#god-of-war-ragnarök) | `GoWR.exe` | about 176 GB | about 70 GB | 2026-11-15 |
-| [Lies of P](guide/games.md#lies-of-p) | `LOP.exe` | about 61 GB | about 28 GB | 2026-12-01 |
-| [NieR:Automata](guide/games.md#nierautomata) | `NieRAutomata.exe` | about 27 GB | about 14 GB | 2026-12-01 |
-| [Resident Evil 7 biohazard](guide/games.md#resident-evil-7-biohazard) | `re7.exe` | about 65 GB | about 16 GB | 2026-11-19 |
-| [Resident Evil Village](guide/games.md#resident-evil-village) | `re8.exe` | about 38 GB | about 15 GB | 2026-11-19 |
-| [SILENT HILL 2 Remake](guide/games.md#silent-hill-2-remake) | `SHProto.exe` | about 37 GB | about 13 GB | 2026-12-06 |
-| [SILENT HILL f](guide/games.md#silent-hill-f) | `SHf.exe` | about 50 GB | about 27 GB | 2026-11-16 |
-| [Stellar Blade](guide/games.md#stellar-blade) | `SB.exe` | about 65 GB | about 36 GB | 2026-11-28 |
-| [SUCCUBUS](guide/games.md#succubus) | `Succubus.exe` | about 124 GB | about 20 GB | 2026-11-30 |
+| Game | Executable | Install size | After all steps | Last checked | Checked version |
+|---|---|---|---|---|---|
+| [Atomic Heart](guide/games.md#atomic-heart) | `AtomicHeart.exe` | about 158 GB | about 55 GB | 2026-11-28 | `v0.4.0` |
+| [Baldur's Gate 3](guide/games.md#baldurs-gate-3) | `bg3.exe` | about 155 GB | about 90 GB | 2026-12-04 | - |
+| [Batman: Arkham City](guide/games.md#batman-arkham-city) | `BatmanAC.exe` | about 18 GB | about 14 GB | 2026-12-03 | - |
+| [God of War (2018)](guide/games.md#god-of-war-2018) | `GoW.exe` | about 65 GB | about 25 GB | 2026-11-15 | `v0.1.0` |
+| [God of War Ragnarök](guide/games.md#god-of-war-ragnarök) | `GoWR.exe` | about 176 GB | about 70 GB | 2026-11-15 | `v0.1.0` |
+| [Indiana Jones and the Great Circle](guide/games.md#indiana-jones-and-the-great-circle) | `TheGreatCircle.exe` | about 94 GB | about 54 GB | 2026-12-06 | - |
+| [Lies of P](guide/games.md#lies-of-p) | `LOP.exe` | about 61 GB | about 28 GB | 2026-12-01 | `v0.5.10` |
+| [NieR:Automata](guide/games.md#nierautomata) | `NieRAutomata.exe` | about 27 GB | about 14 GB | 2026-12-01 | `v0.5.10` |
+| [Resident Evil 7 biohazard](guide/games.md#resident-evil-7-biohazard) | `re7.exe` | about 65 GB | about 16 GB | 2026-11-19 | `v0.2.0` |
+| [Resident Evil Village](guide/games.md#resident-evil-village) | `re8.exe` | about 38 GB | about 15 GB | 2026-11-19 | `v0.2.0` |
+| [SILENT HILL 2 Remake](guide/games.md#silent-hill-2-remake) | `SHProto.exe` | about 37 GB | about 13 GB | 2026-12-06 | - |
+| [SILENT HILL f](guide/games.md#silent-hill-f) | `SHf.exe` | about 50 GB | about 27 GB | 2026-11-16 | `v0.2.0` |
+| [Stellar Blade](guide/games.md#stellar-blade) | `SB.exe` | about 65 GB | about 36 GB | 2026-11-28 | `v0.4.0` |
+| [SUCCUBUS](guide/games.md#succubus) | `Succubus.exe` | about 124 GB | about 20 GB | 2026-11-30 | `v0.4.5` |
 
 The steps of each game, what they save and how they were checked are in [guide/games.md](guide/games.md).
 

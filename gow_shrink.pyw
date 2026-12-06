@@ -74,9 +74,12 @@ class Step:
     choice_sizes: tuple[float, ...] = ()
     choice_always: tuple[tuple[str, str], ...] = ()
     choice_fixed: tuple[tuple[str, str], ...] = ()
+    choice_single: bool = False
 
     def kept(self, selected) -> list[str]:
         picked = [v for v, _ in self.choice_options if v in selected]
+        if self.choice_single:
+            return picked[:1] or list(self.choice_default[:1]) or [self.choice_options[0][0]]
         return [v for v, _ in self.choice_always] + picked if self.choice_always else picked or [self.choice_empty]
 
     def fixed(self) -> list[tuple[str, str]]:
@@ -86,6 +89,8 @@ class Step:
         if not self.choice_sizes:
             return self.saved
         kept = self.kept(selected)
+        if self.choice_single:
+            return f'{dict(zip((v for v, _ in self.choice_options), self.choice_sizes))[kept[0]]:.1f} GiB'
         gib = sum(size for (v, _), size in zip(self.choice_options, self.choice_sizes) if v not in kept)
         return f'{gib:.1f} GiB'
 
@@ -107,7 +112,7 @@ def _step(s: dict) -> Step:
                 tuple(c.get('default', ())), tuple((o[0], o[1]) for o in c.get('options', ())),
                 tuple(float(o[2]) for o in c.get('options', ())) if all(len(o) > 2 for o in c.get('options', ()))
                 else (), tuple((o[0], o[1]) for o in c.get('always', ())),
-                tuple((o[0], o[1]) for o in c.get('fixed', ())))
+                tuple((o[0], o[1]) for o in c.get('fixed', ())), bool(c.get('single')))
 
 
 @dataclass(frozen=True)
@@ -1114,6 +1119,23 @@ class App:
                 saved.configure(text=f'≈ {st.saved_for(chosen)}')
             self._save()
 
+        if st.choice_single:
+            current = tk.StringVar(value=st.kept(self.choices.get(key, set()))[0])
+            box.vars = [current]
+
+            def pick() -> None:
+                self.choices[key] = {current.get()}
+                if saved is not None:
+                    saved.configure(text=f'≈ {st.saved_for(self.choices[key])}')
+                self._save()
+
+            for n, (value, label) in enumerate(st.choice_options):
+                tk.Radiobutton(box, text=label, variable=current, value=value, command=pick,
+                               font=self.f['small'], fg=C['text'], bg=box['bg'], activebackground=box['bg'],
+                               activeforeground=C['text'], selectcolor=C['button'], highlightthickness=0, bd=0,
+                               anchor='w').grid(row=n // cols, column=n % cols, sticky='w', pady=px(1))
+            return box
+
         fixed = st.fixed()
         box.vars = []
         for n, (value, label) in enumerate(fixed + list(st.choice_options)):
@@ -1238,7 +1260,10 @@ class App:
         else:
             where = 'No backup: the original files are replaced or deleted and cannot be restored.'
         again = ''
-        if st.choice_options:
+        if st.choice_single:
+            label = dict(st.choice_options)[st.kept(chosen)[0]]
+            again += f'\n\nSetting: {label}'
+        elif st.choice_options:
             kept = st.kept(chosen)
             labels = [label for v, label in st.fixed() + list(st.choice_options) if v in kept or (v, label) in st.fixed()]
             again += f'\n\nKept: {", ".join(labels) if labels else "none of the listed choices"}'

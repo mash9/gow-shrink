@@ -1,6 +1,6 @@
 # lang: remove unused voice languages
 
-`lang` lists the installed voice languages and removes all but the ones you keep. It works on Atomic Heart, God of War (2018), God of War Ragnarök, NieR:Automata, Resident Evil 7 biohazard, Resident Evil Village and Stellar Blade, and on the voice tracks of the cutscene movies of Batman: Arkham City.
+`lang` lists the installed voice languages and removes all but the ones you keep. It works on Atomic Heart, God of War (2018), God of War Ragnarök, Indiana Jones and the Great Circle, NieR:Automata, Resident Evil 6, Resident Evil 7 biohazard, Resident Evil Village and Stellar Blade, and on the voice tracks of the cutscene movies of Batman: Arkham City.
 
 Back to the [README](../README.md).
 
@@ -13,7 +13,9 @@ Per-language audio lives in these places (relative to `exec\` for the God of War
 | Atomic Heart | Wwise files and lip-sync animations inside the `.pak` files (see below) | 10, 1.49-1.77 GiB each | about 15.1 GiB (English) |
 | God of War (2018) | `sound\pc_le\<language>\`, `wad\pc_le\soundbanks\<language>\` | 12, 0.26-0.33 GiB each | about 3.2 GiB |
 | God of War Ragnarök | `sound\pc_le\<language>.0.audiopack` + `.audiopack.toc`, `wad\pc_le\soundbanks\<language>\` | 13 (adds `arabic`), 1.28-1.47 GiB each | about 16.7 GiB |
+| Indiana Jones and the Great Circle | `base\sound\externalsources\pc\<code>\` and the lip-sync data in the `.resources` files (see below) | 9, 0.65-0.75 GiB each | about 5.9 GiB (English) |
 | NieR:Automata | `data\sound\<language>\`, `data\sound\stream\<language>\` | 2 (`English(US)`, `Japanese`), 0.35-0.36 GiB each | about 0.35 GiB |
+| Resident Evil 6 | `nativePC\sound\ev\se\<code>\`, `sound\se\demo\source\<code>\`, `sound\se\radio\source\<code>\` and the `*_<code>.spc` files in `sound\se` (see below) | 5, 0.75-0.77 GiB each | about 3.07 GiB |
 | Resident Evil 7 biohazard | Wwise packs and banks inside the `.pak` files (see below) | 6, 0.35-0.39 GiB each | about 1.8 GiB |
 | Resident Evil Village | Wwise packs and banks inside the `.pak` files (see below) | 9, 0.40-0.42 GiB each | about 3.3 GiB |
 | Stellar Blade | Localized packages inside the `.utoc`/`.ucas` containers (see below) | 9 besides Korean, 0.30-0.41 GiB each | about 2.4 GiB (English and Korean) |
@@ -79,6 +81,18 @@ python -m tool lang "<GameDir>" --keep none --backup "<BackupDir>\lang" --game n
 - The voice banks (`data\sound\<language>\*.bnk`) and the streamed voice files (`data\sound\stream\<language>\*.wsp`) of the languages you do not keep are removed. `--keep` takes `english` or `japanese`; `--keep none` removes both (about 0.71 GiB) and the game has no voice-over afterwards. `--keep-for` is not available.
 - Set the game's voice language to the one you keep before you remove the other. Verified in game keeping Japanese.
 - In the desktop app, tick the languages to keep; with nothing ticked both are removed.
+
+## Resident Evil 6
+
+The voices of the cutscenes (`sound\ev\se\<code>`), the radio calls (`sound\se\radio\source\<code>`), the scripted scenes (`sound\se\demo\source\<code>`) and the characters and enemies (`*_v_<code>.spc` and similar files in `sound\se`) come in English, French, German, Italian and Spanish (`eng`, `fre`, `ger`, `ita`, `spa`). `lang` takes the language names:
+
+```bat
+python -m tool lang "<GameDir>" --game re6
+python -m tool lang "<GameDir>" --keep english --backup "<BackupDir>\lang" --game re6
+```
+
+- `--keep english` removes 4 × 40 folders and files, 3.07 GiB. The desktop app always keeps English.
+- Keep the voice language the game is set to. The text languages (11, about 0.37 GB together) are left as they are.
 
 ## Resident Evil 7 biohazard
 
@@ -174,6 +188,21 @@ python -m tool lang "<GameDir>" --keep english --backup "<BackupDir>\lang" --gam
 - `--keep english` removes 0.29 GiB from 33 movies. Verified in game. The desktop app always keeps English.
 - Nothing is encoded again: the data chunks of the removed tracks are taken out of the file, and the seek table of the video and the file size in the stream table get the new values. The removed tracks stay listed in the stream table, with no data.
 - With `--backup`, a later run starts from the backed-up movies, so you can keep more languages again.
+
+## Indiana Jones and the Great Circle
+
+The dialogue comes in 9 voice languages, one folder each in `base\sound\externalsources\pc` (`en_us`, `fr_fr`, `it_it`, `de_de`, `es_es`, `pl_pl`, `ja_jp`, `es_mx`, `pt_br`). The `shared` folder (efforts and other sounds without words) and the sound banks in `base\sound\soundbanks` are never touched. `lang` takes the language names:
+
+```bat
+python -m tool lang "<GameDir>" --game indy
+python -m tool lang "<GameDir>" --keep english --backup "<BackupDir>\lang" --game indy
+```
+
+- `--keep english` removes 8 folders (2.33 GiB) and the lip-sync data of those 8 languages (3.56 GiB). Verified in game. The desktop app always keeps English. Spanish has two voices, `spanish(spain)` and `spanish(mexico)`.
+- The game's package list (`base\packagemapspec_pc.json`) tags these folders with their language, as it does for the optional language downloads; it is left as it is.
+- Every voice line has one lip-sync animation per voice language in the `.resources` files of the levels: `rs_emb_sfile` entries named `...rts#<n>`, where `<n>` is `195` German, `197` English, `198` Spanish (Spain), `199` Spanish (Mexico), `19c` French, `1a0` Italian, `1a1` Japanese, `1a6` Polish and `1a7` Portuguese (Brazil), about 0.36 GiB per language. `lang` empties the entries of the removed languages: the entry stays in the file with no data, and the rest of the data moves up. The names stay as they were; the two header hashes the game checks (FarmHash64 over the header and over the tables) are computed again.
+- Keep the voice language the game is set to; the lip sync of a removed language is gone. The text languages are left as they are.
+- `lang` runs again on the backed-up `.resources` files when you run it with the same `--backup`, so keeping more languages later brings their lip sync back. With nothing left to remove from the voice folders it still checks the lip sync.
 
 ## Notes
 

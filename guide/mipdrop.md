@@ -1,6 +1,6 @@
 # mipdrop: remove top texture mip levels
 
-`mipdrop` removes the top mip levels of every streamed texture and rewrites the `.texpack` files together with their `.toc` (God of War games), the `.pak` files (Resident Evil games, Atomic Heart, SUCCUBUS and Lies of P) the `.utoc`/`.ucas` containers (SILENT HILL 2 Remake, SILENT HILL f, Stellar Blade), the `.cpk` archives (NieR:Automata), the `.tfc` texture file caches together with the `.upk` packages (Batman: Arkham City) or the `.pak` files of Baldur's Gate 3. It was called `shrink` before, and `shrink` still works as an alias.
+`mipdrop` removes the top mip levels of every streamed texture and rewrites the `.texpack` files together with their `.toc` (God of War games), the `.pak` files (Resident Evil games, Atomic Heart, SUCCUBUS and Lies of P) the `.utoc`/`.ucas` containers (SILENT HILL 2 Remake, SILENT HILL f, Stellar Blade), the `.cpk` archives (NieR:Automata), the `.tfc` texture file caches together with the `.upk` packages (Batman: Arkham City), the `.pak` files of Baldur's Gate 3, the `.arc` archives of Resident Evil 6 or the `.streamdb` files of Indiana Jones and the Great Circle. It was called `shrink` before, and `shrink` still works as an alias.
 
 Back to the [README](../README.md).
 
@@ -38,8 +38,10 @@ python -m tool verify "<GameDir>"
 | `--in-place` | Replace the files in the game folder |
 | `--out DIR` | Write the results to another folder instead (originals untouched) |
 | `--backup DIR` | With `--in-place`, move the originals here so `restore` can put them back |
-| `--game ah` / `--game bac` / `--game bg3` / `--game gow` / `--game gowr` / `--game re7` / `--game re8` / `--game sh2` / `--game shf` / `--game sb` / `--game succubus` / `--game lop` / `--game nier` | Refuse files that belong to another game (default: detect from the files) |
+| `--game ah` / `--game bac` / `--game bg3` / `--game gow` / `--game gowr` / `--game indy` / `--game re6` / `--game re7` / `--game re8` / `--game sh2` / `--game shf` / `--game sb` / `--game succubus` / `--game lop` / `--game nier` | Refuse files that belong to another game (default: detect from the files) |
 | `--dry-run` | Print the plan without writing anything |
+
+The desktop app adds `--min-res 256` to the texture step of every game, so no texture ends up smaller than 256 pixels and textures of 256 pixels or less are left as they are. The tables below show `--drop N` alone unless the setting says otherwise; with `--min-res 256` a little less is saved (about 0.25 GiB less of 38.8 GiB on Indiana Jones and the Great Circle with `--drop 2`).
 
 ## Atomic Heart
 
@@ -363,6 +365,54 @@ python -m tool verify "<GameDir>" --game bac
 - The caches are shared by all packages, so the command works on the whole folder only, writes every new file as `*.gowshrink.tmp` first, checks them all and replaces the originals only after every check passed. It needs room for all the new files at once (about 3.7 GiB).
 - The lightmaps in `Lighting.tfc` are handled by [`lightmap`](lightmap.md#batman-arkham-city).
 - `verify` checks that every package decompresses, that its textures can be read, and that every chunk they point to is where they say.
+
+## Resident Evil 6
+
+The game keeps its textures inside the MT Framework `.arc` archives in `nativePC\arc\DX9` and `nativePC_dlc\arc\DX9`, each resource compressed with zlib. The textures are not streamed: every texture holds its full mip chain.
+
+```bat
+python -m tool scan "<GameDir>" --drop 1 --game re6
+python -m tool mipdrop "<GameDir>" --drop 1 --in-place --backup "<BackupDir>\mipdrop" --game re6
+python -m tool verify "<GameDir>" --game re6
+```
+
+| Setting | Textures | Saved | Notes |
+|---|---|---|---|
+| **`--drop 1`** | **48,343 in 2,043 `.arc` files** | **4.29 GiB** (those files 9.23 → 4.94 GiB) | **Used by the desktop app.** 2048 → 1024: 212, 1024 → 512: 6,419, 512 → 256: 15,856, 256 → 128: 13,058 |
+
+- Textures of characters, stages, cutscenes, figures and effects lose their top level. The UI textures (`data\id`, `soft`, `system`, `etc`), textures marked `NOMIP`, textures with a single level and the 563 cube maps are left as they are.
+- Each changed texture gets its new size and mip count and is compressed again with zlib at the level the game uses; the other resources in the archive are copied as they are. The entries are laid out again without gaps, as in the original archives.
+- Some archives in `nativePC_dlc\arc\DX9` have the same name as archives in `nativePC\arc\DX9`, so the backup folder keeps the folders below the game folder (`<BackupDir>\mipdrop\nativePC\arc\DX9\...`).
+- Every new archive is written as `*.gowshrink.tmp` and checked first; the originals are replaced only after every check passed. It needs room for all the new archives at once (about 5 GiB).
+- `Patch to v1.10.bat` and `Patch to v1.06.bat` of some installs copy an original `Core.arc` over the game's; run `mipdrop` again afterwards if you use them.
+- `verify` decompresses every resource of every archive and checks its size against the archive table.
+
+## Indiana Jones and the Great Circle
+
+The game runs on id Tech. Each texture is an `image` resource (BIM header) in the `.resources` files of `base` and `base\game\...`; the header lists every mip level with a 64-bit id, and the streamed levels are chunks with that id in the `base\*.streamdb` files. The small levels stay inside the resource.
+
+```bat
+python -m pip install pyooz numpy
+python -m tool scan "<GameDir>" --drop 1 --min-res 256 --game indy
+python -m tool mipdrop "<GameDir>" --drop 1 --min-res 256 --in-place --backup "<BackupDir>\mipdrop" --game indy
+python -m tool verify "<GameDir>" --game indy
+```
+
+| Setting | Textures | Saved | Notes |
+|---|---|---|---|
+| **`--drop 1 --min-res 256`** | **33,664 in 22 `.streamdb` files** | **30.57 GiB** (23 `.streamdb` files 50.69 → 20.12 GiB) | **Desktop app default.** Verified in game. 4096 → 2048: 892, 2048 → 1024: 15,222, 1024 → 512: 9,691, 512 → 256: 7,847 |
+| **`--drop 2 --min-res 256`** | **33,664** | **38.51 GiB** (→ 12.17 GiB) | **Desktop app option.** Verified in game; textures look noticeably softer. 4096 → 1024: 892, 2048 → 512: 15,180, 1024 → 256: 9,680, 512 → 256: 7,847 |
+| `--drop 1` | 37,108 | 30.63 GiB (→ 20.06 GiB) | Also takes 256 → 128 (2,517) and 128 → 64 (918) |
+| `--drop 2` | 37,108 | 38.76 GiB (→ 11.93 GiB) | |
+
+- Only chunks are removed; the `.resources` files are not changed. The texture headers still list the removed level, and the game skips it the way it skips the levels that live in the optional high-quality pack (`*_hq.streamdb`, not part of a normal install): in an unmodified install, 20,840 of the 41,100 streamed textures already miss one or more top levels for this reason.
+- The levels are counted from the largest one that is present, so `--drop 1` takes 2048 → 1024 for a texture whose 4096 level is in the high-quality pack.
+- Every texture keeps at least one streamed level, so the 2,314 textures that have only one streamed level left are not changed.
+- UI textures (`textures/guis`, `generated/swf`), the 2,643 cube maps, texture arrays and the 417 images with an older BIM version (light probes and terrain height tiles) are left as they are. A chunk that another image uses as one of its lower levels is kept.
+- A `.streamdb` file is a header, an index sorted by id (id, offset / 16, size, kind) followed by a zero u32, and the chunks, each aligned to 16 bytes. The header carries two BLAKE3 hashes that the game checks: at 0x28 the hash of the index (with the zero u32), and at 0x68 the hash of the header's first 0x68 bytes. A file whose index hash is wrong is not used at all, and the game then draws nothing but lights. The new file keeps the order of the chunks and the header, with the new count and both hashes computed again. Written without removing anything, it is byte for byte the original.
+- Every new file is written as `*.gowshrink.tmp` and checked (index, header and index hashes, and a CRC of every copied chunk run against the original); the originals are replaced only after every check passed. It needs room for all the new files at once (about 20 GiB).
+- `verify` checks the header and index hashes, the index order and the chunk bounds of every `.streamdb` file and reads every image header. It also lists the images whose present levels have a gap; the unmodified game has 3 of these.
+- Steam's file verification restores the original `.streamdb` files.
 
 ## Notes
 

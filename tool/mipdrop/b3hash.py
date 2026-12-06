@@ -98,3 +98,11 @@ def blake3_160(data) -> bytes:
     n = max(1, -(-len(data) // CHUNK_LEN))
     cv = _chunk_cvs(data, 0, n == 1)
     return _reduce(cv)[:, 0].astype('<u4').tobytes()[:20]
+
+
+def blake3_256(data) -> bytes:
+    if _native is not None:
+        return _native.blake3(bytes(data)).digest()
+    n = max(1, -(-len(data) // CHUNK_LEN))
+    cv = _chunk_cvs(data, 0, n == 1)
+    return _reduce(cv)[:, 0].astype('<u4').tobytes()

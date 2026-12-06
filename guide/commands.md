@@ -62,6 +62,17 @@ python -m tool mipdrop "<GameDir>" --drop 2 --in-place --game gowr
 python -m tool lang "<GameDir>" --keep english --game gowr
 ```
 
+## Indiana Jones and the Great Circle
+
+Verified in game with all three steps (the texture step with `--drop 1` and with `--drop 2`, both with `--min-res 256`); the install went from about 94 GB to 54 GB with `--drop 1`. `mipdrop` needs free space for all the new `.streamdb` files at once (about 20 GiB), and `lang` and `prune` for the rewritten `.resources` files (about 11 GiB).
+
+```bat
+python -m pip install pyooz numpy
+python -m tool mipdrop "<GameDir>" --drop 1 --min-res 256 --in-place --backup "<BackupDir>\mipdrop" --game indy
+python -m tool lang "<GameDir>" --keep english --backup "<BackupDir>\lang" --game indy
+python -m tool prune "<GameDir>" --backup "<BackupDir>\prune" --game indy
+```
+
 ## Lies of P
 
 Verified in game with both steps.
@@ -82,6 +93,13 @@ python -m tool mipdrop "<GameDir>" --drop 1 --min-res 256 --in-place --backup "<
 python -m tool lang "<GameDir>" --keep english --backup "<BackupDir>\lang" --game nier
 python -m pip install cricodecs
 python -m tool repack "<GameDir>" --backup "<BackupDir>\repack" --game nier
+```
+
+## Resident Evil 6
+
+```bat
+python -m tool mipdrop "<GameDir>" --drop 1 --in-place --backup "<BackupDir>\mipdrop" --game re6
+python -m tool lang "<GameDir>" --keep english --backup "<BackupDir>\lang" --game re6
 ```
 
 ## Resident Evil 7 biohazard
