@@ -64,6 +64,20 @@ The 22 `.pak` files (57.1 GiB) are compressed with zlib, and their index is encr
 
 Both steps were applied to one install in this order and the game runs normally, checked with a save that has every Stargazer unlocked, at St. Frangelico Cathedral and the Grand Exhibition among other places: the 22 paks went from 57.1 GiB to 24.2 GiB and the whole game folder from about 61 GB to 28.3 GB.
 
+## Ghost of Tsushima DIRECTOR'S CUT
+
+| Step | Saved | Status |
+|---|---|---|
+| Textures | 18.66 GiB (27 `gapack_bitmaps_*.psarc` files 32.68 → 14.02 GiB) | Checked in game |
+| Voice languages | 14.42 GiB (10 languages besides English, about 1.4 GiB each) | Checked in game |
+
+The game is the Nixxes PC version; its executable is `GhostOfTsushima.exe` and its data is in `cache_pc\psarc`. Each `.psarc` file is a Sony PSARC archive wrapped in Nixxes block compression (LZ4).
+
+- **Textures** removes the top mip level of 11,341 textures in the `gapack_bitmaps_*.psarc` files (most of them 2048 → 1024) and compresses the blocks again with LZ4 at the level the game uses. None goes below 1024 pixels, so textures of 1024 pixels or less are left as they are. UI textures (icons, menus, maps, loading screens and screen masks), the katana textures, cube maps and lookup textures are also left as they are; the katanas are kept because the title screen shows the sword up close. Nothing is encoded again.
+- **Voice languages** keeps English and the languages you tick and removes the `lang_<language>_audio.psarc` files of the others. The game opens only the file of the voice language it is set to; set it to one you keep.
+
+The music is Wwise (`music_*.psarc`) and the movies are WebM, so they are not encoded again. The other archives are already compressed with LZ4 at the game's level, and the game reads only LZ4, so there is no recompression step. The `Bonus Content` folder (soundtrack and art book, about 0.67 GB) is not used by the game.
+
 ## God of War (2018)
 
 | Step | Saved | Status |

@@ -345,6 +345,126 @@
       ]
     }
   },
+  "got": {
+    "title": "Ghost of Tsushima DIRECTOR'S CUT",
+    "exe": "GhostOfTsushima.exe",
+    "lang": {
+      "items": [
+        "cache_pc/psarc/lang_{lang}_audio.psarc"
+      ],
+      "voices": {
+        "0": "english",
+        "1": "japanese",
+        "2": "french",
+        "3": "german",
+        "4": "italian",
+        "5": "spanish",
+        "6": "latino",
+        "7": "portuguese",
+        "8": "brazilian",
+        "9": "polish",
+        "10": "russian"
+      }
+    },
+    "app": {
+      "name": "Ghost of Tsushima DIRECTOR'S CUT",
+      "requires": [
+        "lz4"
+      ],
+      "install_dirs": [],
+      "steps": [
+        {
+          "id": "mipdrop",
+          "title": "Textures",
+          "text": "Removes the top mip level of the textures in the gapack_bitmaps .psarc files (UI textures, katanas and cube maps are left as they are, and none goes below 1024 pixels) and compresses them again with LZ4, as the game does.",
+          "saved": "18.66 GiB",
+          "args": [
+            "mipdrop",
+            "{game_dir}",
+            "--drop",
+            "1",
+            "--min-res",
+            "1024",
+            "--in-place"
+          ],
+          "repeat_warning": "Without a backup, running it again removes one more mip level."
+        },
+        {
+          "id": "lang",
+          "title": "Voice languages",
+          "text": "Keeps English and the languages you tick and removes the voice packs (lang_<language>_audio.psarc) of the other languages. Keep the voice language the game is set to.",
+          "saved": "14.42 GiB",
+          "args": [
+            "lang",
+            "{game_dir}",
+            "{choices}"
+          ],
+          "choices": {
+            "arg": "--keep",
+            "always": [
+              [
+                "english",
+                "English"
+              ]
+            ],
+            "default": [],
+            "options": [
+              [
+                "japanese",
+                "Japanese",
+                1.42
+              ],
+              [
+                "french",
+                "French",
+                1.46
+              ],
+              [
+                "german",
+                "German",
+                1.45
+              ],
+              [
+                "italian",
+                "Italian",
+                1.47
+              ],
+              [
+                "spanish",
+                "Spanish (Spain)",
+                1.43
+              ],
+              [
+                "latino",
+                "Spanish (Latin America)",
+                1.39
+              ],
+              [
+                "portuguese",
+                "Portuguese (Portugal)",
+                1.44
+              ],
+              [
+                "brazilian",
+                "Portuguese (Brazil)",
+                1.41
+              ],
+              [
+                "polish",
+                "Polish",
+                1.42
+              ],
+              [
+                "russian",
+                "Russian",
+                1.52
+              ]
+            ]
+          }
+        }
+      ]
+    }
+  },
   "gow": {
     "title": "God of War (2018)",
     "exe": "GoW.exe",

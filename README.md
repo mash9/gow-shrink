@@ -11,6 +11,7 @@ Game Optimization Wizard reduces the install size of PC games. It lowers texture
 | [Atomic Heart](guide/games.md#atomic-heart) | about 158 GB | about 55 GB | 2026-11-28 | `v0.4.0` |
 | [Baldur's Gate 3](guide/games.md#baldurs-gate-3) | about 155 GB | about 90 GB | 2026-12-04 | `v0.5.14` |
 | [Batman: Arkham City](guide/games.md#batman-arkham-city) | about 18 GB | about 14 GB | 2026-12-03 | `v0.5.14` |
+| [Ghost of Tsushima DIRECTOR'S CUT](guide/games.md#ghost-of-tsushima-directors-cut) | about 70 GB | about 34 GB | 2026-12-12 | `v0.5.14` |
 | [God of War (2018)](guide/games.md#god-of-war-2018) | about 65 GB | about 25 GB | 2026-11-15 | `v0.1.0` |
 | [God of War Ragnarök](guide/games.md#god-of-war-ragnarök) | about 176 GB | about 70 GB | 2026-11-15 | `v0.1.0` |
 | [Indiana Jones and the Great Circle](guide/games.md#indiana-jones-and-the-great-circle) | about 94 GB | about 54 GB | 2026-12-06 | `v0.5.14` |
@@ -73,7 +74,7 @@ Every step can also be run from Command Prompt with Python 3.11+, and the comman
 | [`repack`](guide/repack.md) | Compresses uncompressed `.pak` or `.cpk` entries, or compresses packages and texture tiles again with a stronger setting | Atomic Heart, Baldur's Gate 3, Batman: Arkham City, Lies of P, NieR:Automata, Stellar Blade, SUCCUBUS |
 | `restore` | Puts the originals back from a backup folder | All |
 
-Extra Python packages for the command line: python-lzo (Batman: Arkham City), numpy (God of War 2018, NieR:Automata, SILENT HILL 2 Remake, SILENT HILL f), lz4 (Baldur's Gate 3, God of War Ragnarök), zstandard (Baldur's Gate 3), pyooz (SILENT HILL 2 Remake, SILENT HILL f, Stellar Blade), pycryptodome (Lies of P), cricodecs (NieR:Automata `repack`). The desktop app includes them all.
+Extra Python packages for the command line: python-lzo (Batman: Arkham City), numpy (God of War 2018, NieR:Automata, SILENT HILL 2 Remake, SILENT HILL f), lz4 (Baldur's Gate 3, Ghost of Tsushima, God of War Ragnarök), zstandard (Baldur's Gate 3), pyooz (SILENT HILL 2 Remake, SILENT HILL f, Stellar Blade), pycryptodome (Lies of P), cricodecs (NieR:Automata `repack`). The desktop app includes them all.
 
 Lies of P encrypts the index of its `.pak` files. The tool needs the AES-256 key of that index and does not ship it; enter it with **Enter key** next to **Change folder** in the desktop app, or pass it with `--key` on the command line (see [guide/commands.md](guide/commands.md#before-you-start)).
 

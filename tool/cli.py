@@ -105,6 +105,7 @@ PAK_GAMES = ('bmw',)
 CPK_GAMES = ('nier',)
 UPK_GAMES = ('bac',)
 ARC_GAMES = ('re6',)
+PSARC_GAMES = ('got',)
 STREAMDB_GAMES = ('indy',)
 IDCL_GAMES = ('indy',)
 LSPK_GAMES = ('bg3',)
@@ -674,6 +675,9 @@ def _mipdrop_re8(args) -> int:
 
 
 def cmd_scan(args) -> int:
+    if args.game in PSARC_GAMES:
+        from .commands import psarc as psarc_cmd
+        return psarc_cmd.scan(args)
     if args.game in STREAMDB_GAMES:
         from .commands import streamdb as streamdb_cmd
         return streamdb_cmd.scan(args)
@@ -719,6 +723,9 @@ def cmd_scan(args) -> int:
 
 
 def cmd_verify(args) -> int:
+    if args.game in PSARC_GAMES:
+        from .commands import psarc as psarc_cmd
+        return psarc_cmd.verify(args)
     if args.game in STREAMDB_GAMES:
         from .commands import streamdb as streamdb_cmd
         return streamdb_cmd.verify(args)
@@ -1196,6 +1203,9 @@ def cmd_lightmap(args) -> int:
 
 
 def cmd_mipdrop(args) -> int:
+    if args.game in PSARC_GAMES:
+        from .commands import psarc as psarc_cmd
+        return psarc_cmd.mipdrop(args)
     if args.game in STREAMDB_GAMES:
         from .commands import streamdb as streamdb_cmd
         return streamdb_cmd.mipdrop(args)
@@ -2032,7 +2042,7 @@ def main(argv: list[str] | None = None) -> int:
                                              'God of War (2018), '
                                              'God of War Ragnarok, NieR:Automata, SILENT HILL 2 Remake, SILENT HILL f, Stellar Blade, SUCCUBUS, '
                                              'Resident Evil Village, Resident Evil 7, '
-                                             'Resident Evil 6 and Indiana Jones and the Great Circle on PC')
+                                             'Resident Evil 6, Indiana Jones and the Great Circle and Ghost of Tsushima on PC')
     sub = ap.add_subparsers(dest='cmd', required=True)
 
     p = sub.add_parser('scan', help='report estimated sizes after removal')

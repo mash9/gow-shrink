@@ -46,6 +46,16 @@ python -m tool lang "<GameDir>" --keep english --backup "<BackupDir>\lang" --gam
 python -m tool repack "<GameDir>" --backup "<BackupDir>\repack" --game bac
 ```
 
+## Ghost of Tsushima DIRECTOR'S CUT
+
+Checked in game with both steps. Replace `japanese` with the voice languages you keep, or leave out `--keep japanese` to keep only English.
+
+```bat
+python -m pip install lz4
+python -m tool mipdrop "<GameDir>" --drop 1 --min-res 1024 --in-place --backup "<BackupDir>\mipdrop" --game got
+python -m tool lang "<GameDir>" --keep english --keep japanese --backup "<BackupDir>\lang" --game got
+```
+
 ## God of War (2018)
 
 ```bat
